@@ -1,0 +1,13 @@
+%h1 Mensaje de invitación
+%p
+  %a{href: url("/course/#{@external_course[:id]}/external-evaluators")} Volver a las invitaciones
+%p Copia el asunto y el mensaje para enviarlos por correo. Cada vez que abres esta vista, el enlace para envío manual se reemplaza.
+.form-group
+  %label{for: 'invitation-recipient'} Para
+  %input.form-control{id: 'invitation-recipient', value: @invitation[:email], readonly: true}
+.form-group
+  %label{for: 'invitation-subject'} Asunto
+  %input.form-control{id: 'invitation-subject', value: @subject, readonly: true}
+.form-group
+  %label{for: 'invitation-body'} Mensaje
+  %textarea.form-control{id: 'invitation-body', rows: 9, readonly: true}= @body

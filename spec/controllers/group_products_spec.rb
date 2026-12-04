@@ -767,6 +767,67 @@ RSpec.describe 'Group product assessments' do
     expect(last_response.status).to eq(403)
   end
 
+  it 'shows a copyable invitation and resends pending invitations' do
+    login_as(@scenario.fetch(:teacher))
+    path = "/course/#{@course.id}/external-evaluators"
+    csrf = token_from_page(path)
+    original_token = SecureRandom.hex(32)
+    original_link = "/external-evaluator/invitation/#{original_token}"
+    id = $db[:external_evaluator_invitations].insert(
+      course_id: @course.id, email: 'outside@example.test', name: 'Outside <Reviewer>',
+      token_digest: Digest::SHA256.hexdigest(original_token), expires_at: Time.now + 3600, email_sent: true
+    )
+
+    get path
+    page = Nokogiri::HTML(last_response.body)
+    expect(page.at_css("form[action$='/#{id}/resend']")).not_to be_nil
+    expect(page.at_css("button[formaction$='/#{id}/message']")).not_to be_nil
+
+    allow(OutgoingEmail).to receive(:new)
+    post "#{path}/#{id}/message", _csrf: csrf
+    expect(OutgoingEmail).not_to have_received(:new)
+    expect(last_response).to be_ok
+    expect(last_response.headers['Cache-Control']).to eq('no-store')
+    page = Nokogiri::HTML(last_response.body)
+    expect(page.at_css('#invitation-subject')['value']).to include(@course[:name])
+    body = page.at_css('#invitation-body').text
+    expect(body).to include("Hola, Outside <Reviewer>.\n\n")
+    link_pattern = %r{/external-evaluator/invitation/[0-9a-f]{64}}
+    manual_link = body[link_pattern]
+    get original_link
+    expect(last_response).to be_ok
+
+    resent_link = nil
+    mailer = instance_double(OutgoingEmail)
+    allow(OutgoingEmail).to receive(:new).and_return(mailer)
+    expect(mailer).to receive(:send_email).ordered.and_return(false)
+    expect(mailer).to receive(:send_email).ordered do |email, subject, message|
+      expect(email).to eq('outside@example.test')
+      expect(subject).to include(@course[:name])
+      resent_link = message[link_pattern]
+      true
+    end
+
+    post "#{path}/#{id}/resend", _csrf: csrf
+    expect(last_response.status).to eq(303)
+    get original_link
+    expect(last_response).to be_ok
+
+    post "#{path}/#{id}/resend", _csrf: csrf
+    expect(last_response.status).to eq(303)
+    get resent_link
+    expect(last_response).to be_ok
+
+    post manual_link, _csrf: token_from_page(manual_link), decision: 'decline'
+    expect(last_response).to be_redirect
+    get resent_link
+    expect(last_response.status).to eq(404)
+    get path
+    expect(Nokogiri::HTML(last_response.body).at_css("button[formaction$='/#{id}/message']")).to be_nil
+    post "#{path}/#{id}/resend", _csrf: csrf
+    expect(last_response.status).to eq(409)
+  end
+
   it 'binds an invitation to the existing account after login and consumes the link' do
     account = @scenario.fetch(:assistant)
     raw_token = SecureRandom.hex(32)

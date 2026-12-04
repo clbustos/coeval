@@ -17,6 +17,7 @@
       %th Nombre
       %th Correo
       %th Estado
+      %th Acciones
   %tbody
     - @invitations.each do |invitation|
       %tr
@@ -27,9 +28,16 @@
             Aceptada
           - elsif invitation[:declined_at]
             Rechazada
-          - elsif invitation[:expires_at] && invitation[:expires_at] <= Time.now
+          - elsif expired_external_invitation?(invitation)
             Vencida
           - elsif invitation[:email_sent]
             Pendiente de aceptación
           - else
             Pendiente de envío
+        %td
+          - if pending_external_invitation?(invitation)
+            - invitation_path = "/course/#{@external_course[:id]}/external-evaluators/#{invitation[:id]}"
+            %form.form-inline{method: 'post', action: url("#{invitation_path}/resend")}
+              %input{type: 'hidden', name: '_csrf', value: group_product_token}
+              %button.btn.btn-default.btn-sm{type: 'submit'} Reenviar invitación
+              %button.btn.btn-default.btn-sm{type: 'submit', formaction: url("#{invitation_path}/message")} Ver mensaje

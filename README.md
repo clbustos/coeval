@@ -3,7 +3,7 @@ Self-assessment and Peer-assessment Software for educational settings
 
 <img src="http://coeval.org/public/logo.svg" width="225" alt="Coeval Logo" />
 
-Web based platform to manage Self-assessment and Peer-assessment for teamwork. Developed using Sinatra, a Ruby-based DSL.
+Web platform for self-assessment, peer assessment, and assessment of group products in educational settings. Built with Sinatra.
 
 **Note**: This software is untested. Use at your own risk!
 **Note 2**: This software relies on the same logic of [Buhos](https://github.com/clbustos/buhos). 
@@ -12,8 +12,24 @@ Web based platform to manage Self-assessment and Peer-assessment for teamwork. D
 
 * Multi-platform:  Runs on any ruby based platform.
 * Internal messaging system for personal messages.
-* Allows multiple institutions, courses, asssessments and criteria.
+* Supports multiple institutions, courses, assessments, and criteria.
 * Internationalization, using *I18n*. Available in English and Spanish.
+
+### Courses and assessments
+
+* Create courses and add students from the web interface or use Excel to import and export course rosters.
+* Choose peer assessment or group product assessment when creating an assessment. In peer assessment, students evaluate their own contributions and those of their teammates.
+* Choose and order rubric criteria for each assessment. In **Administración → Criterios**, administrators can manage scored levels and open-ended criteria and import or export rubrics as Excel workbooks. Imports require `criterio_id`, `points`, and `description`. The `criterio_nombre` and `criterion_type` columns are optional.
+* Copy teams and their members from another assessment in the same course, or duplicate an assessment and set its dates. Copied teams start with a fresh set of responses.
+* Schedule evaluation and feedback in the course time zone. Staff with the appropriate permissions can preview the questionnaire and open a read-only view for a specific student.
+
+### Group product assessment
+
+1. When creating the assessment, select **Evaluación de producto grupal**. Configure the rubric, delivery format, minimum number of peer votes, and optional group self-assessment.
+2. Each team submits a file of up to 25 MiB, an external link, or both, depending on the enabled formats. The team can update its submission until it receives its first review.
+3. Student peer reviews and optional self-assessment open after all teams submit, within the evaluation window. Course staff can review the teams they have access to. External reviewers receive an email invitation and can review their assigned teams after accepting it.
+4. Configure how much student, teacher, and external reviewer scores contribute to the weighted result. The percentages must total 100%. The score appears once every role with a positive weight has a score.
+5. Authorized staff can track progress by evaluator and team, preview the assessment by role, and export results to Excel. Teams can see their feedback during the configured feedback window.
 
 
 **NOTE**: This is a very initial version, but fully operational. If you are interested, you could send a message to
@@ -21,48 +37,55 @@ coeval@investigarenpsicologia.cl for a demo.
 
 ## Installation
 
-You could use sqlite (not tested), or MySQL / MariaDB. Create a user, a database
-and provide access to the user
+Run the setup commands from the repository root with Ruby and Bundler installed.
 
-    CREATE DATABASE coeval;
-    CREATE USER coeval_user@localhost IDENTIFIED BY 'password';
-    GRANT ALL PRIVILEGES ON coeval.* TO coeval_user@localhost;
-    FLUSH PRIVILEGES;
+1. Install the dependencies.
 
-Create a **.env** file with the following information
+   ```sh
+   bundle install
+   ```
 
-    DATABASE_URL=mysql2://coeval_user:password@localhost:3306/coeval
-    SMTP_SERVER=YOUR_SMTP_SERVER
-    SMTP_USER=YOUR_SMTP_USER
-    SMTP_PASSWORD=YOUR_SMTP_PASSWORD
-    SMTP_SECURITY=STARTTLS 
-    SMTP_PORT=YOUR_SMTP_PORT
+2. For a local setup with SQLite, create a `.env` file with the following connection URL.
 
+   ```dotenv
+   DATABASE_URL=sqlite://coeval.sqlite3
+   ```
 
-Create database with
+   For MySQL or MariaDB, create a database and grant a dedicated user access to it.
 
-    ruby crear_database.rb
+   ```sql
+   CREATE DATABASE coeval;
+   CREATE USER 'coeval_user'@'localhost' IDENTIFIED BY 'replace_with_your_password';
+   GRANT ALL PRIVILEGES ON coeval.* TO 'coeval_user'@'localhost';
+   ```
 
-**THE FOLLOWING IS A VERY RAW METHOD. MY EXCUSES**
+   Set `DATABASE_URL=mysql2://coeval_user:replace_with_your_password@localhost:3306/coeval` for that setup. URL-encode any reserved characters in the password.
 
-Create three excel (.xlsx) files
+   To enable email features such as external evaluator invitations, add your SMTP settings to `.env`.
 
-* criterios.xlsx . Provide criteria for assessments. Use *criterio_id* 
-  for criterion_id,  *criterion_name* for criterion name and criterion_type 
-  (ordered_levels or open_ended)
-* niveles.xlsx. Provide levels for each criteria. Each row is a level for a criterion.
-  Use *criterio_id* from previous excel, *points* for points to give and *description*
-  for the description of the level
-* curso_grupos_1.xlsx. Provide students. Use *email* for student's email, *name* for student's name,
-  'matricula' for enrolement number
+   ```dotenv
+   SMTP_SERVER=smtp.example.com
+   SMTP_USER=your_smtp_user
+   SMTP_PASSWORD=your_smtp_password
+   SMTP_SECURITY=STARTTLS
+   SMTP_PORT=587
+   ```
 
-Use 
+3. Initialize the database.
 
-    ruby cargar_datos.rb
+   ```sh
+   bundle exec ruby cargar_datos.rb
+   ```
 
-To fill the database with minimum information to work.
-The admin user have password 'admin' by default. You should change as soon as possible.
+   The script applies the migrations and creates the initial roles, permissions, and administrator account. It loads the demo course when all three optional workbooks are present in the repository root: `criterios.xlsx`, `niveles.xlsx`, and `curso_grupo_1.xlsx`.
 
+4. Start the local server.
+
+   ```sh
+   bundle exec rackup -s thin -o 127.0.0.1 -p 9292
+   ```
+
+   Open `http://127.0.0.1:9292/login`, sign in with username `admin` and password `admin`, then change the default password.
 
 ### Developers
 
@@ -75,16 +98,6 @@ The admin user have password 'admin' by default. You should change as soon as po
 * [Bootstrap](https://getbootstrap.com/) -  Bootstrap is an open source toolkit for developing with HTML, CSS, and JS.
 * [RubyMine](https://www.jetbrains.com/ruby/) - An excellent Ruby IDE
 
-### Zonas horarias de los cursos
+## Actualización de una instalación existente
 
-`DEFAULT_TIMEZONE` configura la zona general con un identificador IANA (por defecto,
-`America/Santiago`). Cada curso permite elegir otra zona o heredar la general.
-Las fechas de evaluación y feedback se ingresan en la zona del curso; las vistas
-muestran la zona y el desplazamiento UTC de cada fecha, incluyendo horario de verano.
-Las horas inexistentes o ambiguas durante cambios de horario se rechazan.
-
-Ejecutar `bundle install` y `bundle exec rake db:migrate` al actualizar.
-Las fechas existentes conservan su interpretación en la zona local del servidor.
-Mantener esa zona del servidor/BD al desplegar: `DEFAULT_TIMEZONE` controla la
-presentación y el ingreso, no cambia la interpretación del almacenamiento histórico.
-Cambiar la zona del curso conserva los instantes de apertura y cierre ya guardados.
+Ejecutar `bundle install` y `bundle exec rake db:migrate` al actualizar. Las migraciones incorporan la configuración de zona horaria por curso y las tablas y campos para las entregas, revisiones y ponderaciones de productos grupales.
