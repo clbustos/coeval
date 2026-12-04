@@ -1,0 +1,5 @@
+Producto de ejemplo
+
+Proyecto: Registro del consumo de agua
+El grupo registró el consumo diario durante una semana y propuso
+reutilizar el agua de lluvia para el riego del huerto escolar.
