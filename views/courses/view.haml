@@ -32,6 +32,10 @@
 
 
 
+- if group_product_manager?(@course)
+  %p
+    %a.btn.btn-default{href: url("/course/#{@course[:id]}/external-evaluators")} Evaluadores externos
+
 %h3=t(:Assessments)
 - if @assessment_management_access
   .btn-group.btn-group-sm
@@ -46,6 +50,7 @@
     - @course.assessments.each do |assessment|
       %li
         %a{:href=>url("/assessment/#{assessment[:id]}")}=assessment[:name]
+        %span.text-muted= "· #{t(assessment[:product_assessment] ? :Product_assessment_type : :Peer_assessment_type)}"
   - if @assessment_management_access
     .btn-group.btn-group-sm
       %a.btn.btn-default{:href=>url("/course/#{@course[:id]}/response_detail")}
@@ -55,13 +60,17 @@
   %p
     %em=t(:No_assessments)
 
+- can_remove_team_members = @assessment_management_access && group_product_manager?(@course)
 - if auth_to("course_view")
   - unless @assistant_course_access && !@assistant_course_monitor
     %h3=t(:Students)
     %p=t(:Student_number, number:@students.count)
     %ul.list_group
       -@students.each do |student|
-        %li=student[:name]
+        %li
+          &=student[:name]
+          - if @course_management_access && !@students_with_locked_teams.include?(student.id)
+            != partial(:remove_student_button, locals: {action: url("/course/#{@course.id}/student_courses/#{student.id}/remove"), message: t(:Confirm_remove_student_from_course, student: student[:name]), return_to: nil})
   %h3=t(:Students_groups)
   - if @course_assessments.any?
     - @course_assessments.each do |assessment|
@@ -92,6 +101,8 @@
                           =student[:name]
                         - else
                           %a{:href=>url("/team/#{team_data[:team][:id]}/student/#{student[:id]}")}=student[:name]
+                        - if can_remove_team_members && !@locked_team_ids.include?(team_data[:team].id)
+                          != partial(:remove_student_button, locals: {action: url("/assessment/#{assessment.id}/teams/#{team_data[:team].id}/students/#{student.id}/remove"), message: t(:Confirm_remove_student_from_team, student: student[:name]), return_to: 'course'})
                 - else
                   %p
                     %em=t(:No_team_members)
@@ -111,21 +122,25 @@
     %button.btn.btn-default{type:'submit'}=t(:Search)
   - if @student_search and @student_search.length>0
     - if @student_search_results.count>0
-      %table.table
-        %thead
-          %tr
-            %th=t(:Student)
-            %th=t(:Email)
-            %th=t(:Actions)
-        %tbody
-          - @student_search_results.each do |student|
+      %form{method: 'post', action: url("/course/#{@course.id}/student_courses")}
+        %table.table
+          %thead
             %tr
-              %td=student[:name]
-              %td=student[:email]
-              %td
-                %form{method:'post', action:url("/course/#{@course[:id]}/student_courses")}
-                  %input{type:'hidden', name:'user_id', value:student[:id]}
-                  %button.btn.btn-sm.btn-primary{type:'submit'}=t(:Add)
+              %th=t(:Select_student)
+              %th=t(:Student)
+              %th=t(:Email)
+          %tbody
+            - @student_search_results.each do |student|
+              - locked = @students_with_locked_teams.include?(student.id)
+              %tr
+                %td
+                  %input{type: 'checkbox', name: 'student_ids[]', value: student.id, checked: locked, disabled: locked, aria: {label: student[:name]}}
+                %td
+                  &=student[:name]
+                  - if locked
+                    %span.help-block=t(:Student_team_has_votes)
+                %td&=student[:email]
+        %button.btn.btn-primary{type: 'submit'}=t(:Save_students)
     - else
       %p
         %em=t(:No_students_found)
@@ -133,3 +148,6 @@
   %div{:class=>"list-group-item"}
     %h4{:class=>"list-group-item-heading"}=t(:Actions)
     %p=partial(:course_buttons, :locals=>{:course=>@course})
+
+- if @course_management_access || can_remove_team_members
+  != partial(:remove_student_modal)

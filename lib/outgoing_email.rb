@@ -43,7 +43,6 @@ class OutgoingEmail
           :user_name => @smtp_user,
           :password => @smtp_password,
           :enable_starttls_auto => @smtp_security=='STARTTLS'}
-    $log.info(smtp)
     Mail.defaults { delivery_method :smtp, smtp }
     begin
       mail = Mail.new do
@@ -55,7 +54,6 @@ class OutgoingEmail
       mail.header["List-Unsubscribe"]="unsuscribe@investigarenpsicologia.cl"
       mail.to_s =~ /Message\-ID: <([\d\w_]+@.+.mail)/
       email_message_id=$1
-      $log.info(mail.to_s)
       mail.deliver!
       $log.info "Se envió el correo #{email_message_id} a #{email_to} por cuenta #{@smtp_user} en  #{DateTime.now}"
       #message="Se envió el correo #{email_message_id} a #{correo}"

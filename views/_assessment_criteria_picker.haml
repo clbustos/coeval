@@ -1,0 +1,35 @@
+- selected = assessment ? assessment.criteria_hash : {}
+- product_criteria_locked = assessment && assessment.product_criteria_locked?
+- locked = assessment && lock_responses && !product_criteria_locked ? assessment.criteria_with_responses : []
+- criteria = Criterion.order(:name, :id).all
+%fieldset{data: {assessment_criteria: true}}
+  %legend=t(:Criteria)
+  - if product_criteria_locked
+    %p.help-block=t(:Product_assessment_criteria_locked)
+  - else
+    %input{type: 'hidden', name: 'replace_criteria', value: '1'}
+  - if criteria.empty?
+    %p.help-block=t(:Assessment_criteria_catalog_empty)
+    - if auth_to('user_admin')
+      %a{href: url('/admin/criteria')}=t(:Manage_criteria)
+  - else
+    %table.table
+      %thead
+        %tr
+          %th=t(:Criteria)
+          %th=t(:Assessment_criterion_order)
+      %tbody
+        - criteria.each do |criterion|
+          - id = criterion.id
+          - included = selected.key?(id)
+          - protected_from_removal = included && locked.include?(id)
+          %tr
+            %td
+              %label
+                %input{type: 'checkbox', checked: included, disabled: product_criteria_locked || protected_from_removal, data: {criterion_toggle: true}}
+                &=criterion.name
+              - if protected_from_removal
+                %span.help-block=t(:Assessment_criterion_has_responses)
+            %td
+              %input.form-control{type: 'number', name: "criterion[#{id}]", value: included ? (selected[id] || 1) : nil, step: 1, min: -2147483648, max: 2147483647, required: true, disabled: product_criteria_locked || !included, aria: {label: t(:Assessment_criterion_order_for, name: criterion.name)}, data: {criterion_order: true}}
+%script{src: url('/js/assessment_criteria.js'), defer: true}

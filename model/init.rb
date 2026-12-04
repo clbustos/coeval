@@ -68,6 +68,13 @@ module Buhos
     end
 
     $log_sql = Logger.new(File.dirname(__FILE__)+'/../log/app_sql.log')
+    default_formatter = $log_sql.formatter || Logger::Formatter.new
+    $log_sql.formatter = proc do |severity, datetime, progname, message|
+      if message.match?(/(?:INSERT INTO|UPDATE) [`"]?group_products[`"]?\s/i)
+        message = 'group_products write (values omitted)'
+      end
+      default_formatter.call(severity, datetime, progname, message)
+    end
     $db.loggers << $log_sql
     $db
   end

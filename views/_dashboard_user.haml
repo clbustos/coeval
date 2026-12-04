@@ -1,7 +1,11 @@
 %h2=t(:Dashboard_user, user_name:user[:name])
 - udi=UserDashboardInfo.new(user)
 - teacher_courses=udi.active_teacher_courses
-- active_assessments=user.assessments.where(:active=>true)
+- now = Time.now
+- active_assessments = udi.active_peer_assessments(now)
+- if udi.student_dashboard?
+  %p
+    %a.btn.btn-default{href: url('/assessments/past')}=t(:Past_assessments)
 - if teacher_courses.any?
   .panel.panel-default
     .panel-heading
@@ -29,8 +33,13 @@
                         %a{:href=>url("/assessment/#{assessment[:id]}")}=assessment[:name]
                 - else
                   %em=t(:No_assessments)
+- product_assessments = udi.active_product_assessments(now)
+- if product_assessments.any?
+  %h3=t(:Group_product_assessments)
+  - product_assessments.each do |assessment|
+    != partial(:dashboard_assessment, locals: {user: user, assessment: assessment, udi: udi})
 - active_assessments.each do |assessment|
-  =partial(:dashboard_assessment, :locals=>{:user=>user, :assessment=>assessment, :udi=>udi})
-- if active_assessments.count==0 and teacher_courses.empty?
+  != partial(:dashboard_assessment, locals: {user: user, assessment: assessment, udi: udi})
+- if active_assessments.count==0 and teacher_courses.empty? and product_assessments.empty?
   %p
     %em=t(:No_assessments_for_this_user)

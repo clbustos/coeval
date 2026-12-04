@@ -1,34 +1,58 @@
--#params sr, user
-- udi||=UserDashboardInfo.new(user)
+- udi ||= UserDashboardInfo.new(user)
 - is_administrator = udi.is_administrator_assessment?(assessment)
-%div{:class=>"panel #{is_administrator ? "panel-primary" : "panel-black"}"}
+- product = assessment[:product_assessment]
+- product_path = "/assessment/#{assessment.id}/products"
+- status = udi.product_task_status(assessment) if product
+%div{class: "panel #{is_administrator ? 'panel-primary' : 'panel-black'}"}
   .panel-heading
     .panel-title
-      =assessment[:name]
+      &= assessment[:name]
       - if is_administrator
         %span.badge=t(:Administrator)
   .panel-body
     .container
       .row
-        .col-md-8=t_desc_value(:Description, lf_to_br(assessment.description))
-        .col-md-2
-          .btn-group.btn-group-sm
-            - if is_administrator
-              %a.btn.btn-default{:href=>"/assessment/#{assessment.id}"}=t(:View_assessment)
-
+        .col-md-8
+          - if product
+            %p
+              %strong=t(:Course)
+              &= assessment.course_name
+          - unless assessment.description.to_s.empty?
+            %p
+              %strong=t(:Description)
+              - assessment.description.lines.each_with_index do |line, index|
+                - if index.positive?
+                  %br
+                &= line.chomp
+        - if is_administrator && !product
+          .col-md-2
+            %a.btn.btn-default{href: url("/assessment/#{assessment.id}")}=t(:View)
       .row
         .col-md-10
-          =partial(:assessment_schedule, locals:{assessment:assessment, fields:[:start_time_evaluation, :end_time_evaluation]})
-          - if assessment.moment_to_evaluate?
-            =partial(:students_to_evaluate, :locals=>{user:user, assessment:assessment})
-          - else
+          != partial(:assessment_schedule, locals: {assessment: assessment, fields: [:start_time_evaluation, :end_time_evaluation]})
+          - if !assessment.moment_to_evaluate?
             =t(:No_time_to_evaluate)
+          - elsif !product
+            != partial(:students_to_evaluate, locals: {user: user, assessment: assessment})
       .row
         .col-md-10
-          =partial(:assessment_schedule, locals:{assessment:assessment, fields:[:start_time_feedback, :end_time_feedback]})
-          - if assessment.feedback_moment?
-            =partial(:feedback, :locals=>{user:user, assessment:assessment})
-          - else
+          != partial(:assessment_schedule, locals: {assessment: assessment, fields: [:start_time_feedback, :end_time_feedback]})
+          - if !assessment.feedback_moment?
             =t(:No_time_for_feedback)
+          - elsif !product
+            != partial(:feedback, locals: {user: user, assessment: assessment})
+      - if product
+        - status[:own_submissions].each do |submission|
+          .alert.alert-success
+            %p
+              %strong=t(:Group_product_submitted)
+            != partial('group_products/resource', locals: {product: submission, base: product_path, show_url: true, embed_video: true})
+        - if status[:review_teams].any?
+          != partial('group_products/review_list', locals: {teams: status[:review_teams], reviewed_ids: status[:reviewed_team_ids], minimum_met_ids: status[:minimum_met_ids], delivered_ids: status[:delivered_team_ids], review_open: status[:evaluation_open], self_ids: status[:self_review_team_ids], waiting_ids: status[:waiting_review_team_ids], base: product_path, from_dashboard: true, table_id: nil})
   .panel-footer
-    =partial(:assessment_buttons, :locals=>{:assessment=>assessment})
+    - if product
+      != partial('group_products/task_buttons', locals: {status: status, path: product_path, query: '', show_delivery: true, show_review_actions: false})
+      - if status[:show_delivery] && assessment.feedback_moment?
+        %a.btn.btn-default{href: url("#{product_path}?task=feedback")}=t(:Group_product_feedback)
+    - else
+      != partial(:assessment_buttons, locals: {assessment: assessment})

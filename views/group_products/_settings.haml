@@ -1,0 +1,11 @@
+.form-group
+  %label{for: 'product_voter_count'} Votantes requeridos por grupo y por producto
+  %input.form-control{id: 'product_voter_count', name: 'product_voter_count', type: 'number', min: 1, max: 2147483647, value: voter_count, placeholder: 'Todos'}
+  %p.help-block Deja el campo vacío para requerir el voto de cada integrante.
+.checkbox
+  %label
+    %input{type: 'checkbox', name: 'product_self_evaluation', value: '1', checked: self_evaluation}
+    Incluir la autoevaluación del producto
+
+!= partial('group_products/weights', locals: {assessment: assessment})
+!= partial('group_products/delivery_mode', locals: {assessment: assessment})

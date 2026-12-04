@@ -10,6 +10,7 @@
   %thead
     %th=t(:Id)
     %th=t(:Name)
+    %th=t(:Assessment_type)
     %th=t(:Description)
     %th=t(:Active)
     - if auth_to("assessment_admin")
@@ -20,6 +21,7 @@
         %td=assessment[:id]
         %td
           %a{:href=>url("/assessment/#{assessment[:id]}")}=assessment[:name]
+        %td=t(assessment[:product_assessment] ? :Product_assessment_type : :Peer_assessment_type)
         %td=assessment[:description]
         %td=t_yes_no_nil(assessment[:active])
         - if auth_to("assessment_admin")

@@ -2,10 +2,10 @@ require_relative '../spec_helper'
 
 RSpec.describe 'Assessment schedule actions' do
   before do
-    @scenario = create_course_scenario
-    @assessment = @scenario[:assessment]
     @now = Time.local(2026, 10, 23, 12, 0, 0)
     allow(Time).to receive(:now) { @now }
+    @scenario = create_course_scenario
+    @assessment = @scenario[:assessment]
   end
 
   def schedule(action)
@@ -23,6 +23,33 @@ RSpec.describe 'Assessment schedule actions' do
     expect(@assessment[:start_time_feedback]).to eq([start_feedback + 604800, @now + 604800].max)
     expect(@assessment[:end_time_feedback]).to be > @assessment[:start_time_feedback]
     expect(@assessment.moment_to_evaluate?).to be(true)
+  end
+
+  it 'closes entry immediately and blocks an already open peer evaluation form' do
+    @assessment.update(start_time_feedback: @now + 7200, end_time_feedback: @now + 10800)
+    student = @scenario.fetch(:student)
+    peer = @scenario.fetch(:peer)
+    response = @assessment.student_assessments.where(student_from: student.id, student_to: peer.id).first
+    response.update(complete: false)
+    form_path = "/assessment/#{@assessment.id}/from/#{student.id}/to/#{peer.id}"
+    login_as(student)
+    get form_path
+    expect(last_response).to be_ok
+
+    login_as(@scenario.fetch(:teacher))
+    original = @assessment.values.dup
+    schedule('close_evaluation')
+    expect(last_response).to be_redirect
+    expect(@assessment.values).to eq(original.merge(end_time_evaluation: @now))
+    expect(@assessment.moment_to_evaluate?).to be(false)
+
+    login_as(student)
+    get form_path
+    expect(last_response.status).to eq(403)
+    post '/assessment/receive_response', assessment_id: @assessment.id, student_from: student.id,
+      student_to: peer.id, criterion_1: '1', save_and_submit: '1'
+    expect(last_response.status).to eq(403)
+    expect(response.refresh[:complete]).to be(false)
   end
 
   it 'repairs expired and reversed feedback dates when reopening evaluation' do
@@ -77,7 +104,7 @@ RSpec.describe 'Assessment schedule actions' do
     original = other.values.dup
     course_original = @scenario[:course].values.dup
 
-    %w[open_evaluation open_feedback close_feedback].each do |action|
+    %w[open_evaluation close_evaluation open_feedback close_feedback].each do |action|
       @now += 60
       schedule(action)
       expect(last_response).to be_redirect
@@ -110,7 +137,7 @@ RSpec.describe 'Assessment schedule actions' do
       clear_cookies
       login_as(user)
       original = @assessment.values.dup
-      %w[open_evaluation open_feedback close_feedback].each do |action|
+      %w[open_evaluation close_evaluation open_feedback close_feedback].each do |action|
         schedule(action)
         expect(last_response.status).to eq(403)
         expect(@assessment.values).to eq(original)
@@ -120,10 +147,10 @@ RSpec.describe 'Assessment schedule actions' do
     end
   end
 
-  it 'shows the three buttons to the course administrator' do
+  it 'shows the four buttons to the course administrator' do
     login_as(@scenario[:teacher])
     get "/assessment/#{@assessment[:id]}"
-    %w[open_evaluation open_feedback close_feedback].each do |action|
+    %w[open_evaluation close_evaluation open_feedback close_feedback].each do |action|
       expect(last_response.body).to include("/schedule/#{action}")
     end
   end

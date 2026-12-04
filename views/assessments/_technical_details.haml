@@ -1,0 +1,32 @@
+%div.list-group
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Id)
+    %span{ :name=>"name"}=@assessment[:id]
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Name)
+    %span{ :name=>"name"}=@assessment[:name]
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Description)
+    &=@assessment[:description]
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Active)
+    =t_yes_no_nil(@assessment[:active])
+  %div.list-group-item
+    %span.titulo=t(:Assessment_type)
+    =t(@assessment[:product_assessment] ? :Product_assessment_type : :Peer_assessment_type)
+  - [:start_time_evaluation, :end_time_evaluation, :start_time_feedback, :end_time_feedback].each do |field|
+    %div{:class=>"list-group-item"}
+      %span{:class=>"titulo"}=t(field)
+      =@assessment.formatted_datetime(field)
+      - if can_edit_assessment
+        - if (field == :start_time_evaluation && @assessment.moment_to_evaluate?) || (field == :start_time_feedback && @assessment.feedback_moment?)
+          %span.badge=t(:Active)
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Grade_system)
+    =@assessment[:grade_system]
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Grade_parameter_1)
+    =@assessment[:grade_parameter_1]
+  %div{:class=>"list-group-item"}
+    %span{:class=>"titulo"}=t(:Grade_parameter_2)
+    =@assessment[:grade_parameter_2]

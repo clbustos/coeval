@@ -1,0 +1,52 @@
+- path = @criterion.new? ? '/admin/criteria/new' : "#{admin_criterion_path(@criterion)}/edit"
+%h2=title(t(@criterion.new? ? :Criterion_new : :Criterion_edit))
+
+- if @error
+  .alert.alert-danger{role: 'alert'}=t(@error)
+
+%form{method: 'post', action: url(path)}
+  .form-group
+    %label{for: 'criterion-id'}=t(:Id)
+    - if @criterion.new?
+      %input#criterion-id.form-control{type: 'text', name: 'criterion_id', value: @values[:id], required: true, maxlength: 50, aria: {describedby: 'criterion-id-help'}}
+      %p#criterion-id-help.help-block=t(:Criterion_id_help)
+    - else
+      %input#criterion-id.form-control{type: 'text', value: @criterion.id, readonly: true}
+  .form-group
+    %label{for: 'criterion-name'}=t(:Name)
+    %input#criterion-name.form-control{type: 'text', name: 'name', value: @values[:name], required: true, maxlength: 255}
+  .form-group
+    %label{for: 'criterion-type'}=t(:Criterion_type)
+    %select#criterion-type.form-control{name: 'criterion_type'}
+      - types = Criterion::TYPES
+      - types |= [@criterion.criterion_type.to_s] unless @criterion.new?
+      - types.each do |type|
+        %option{value: type, selected: type == @values[:criterion_type].to_s}&= t("criterion_types.#{type}", default: type)
+  %button.btn.btn-primary{type: 'submit'}=t(:Save)
+  %a.btn.btn-default{href: url('/admin/criteria')}=t(:Back_to_criteria)
+
+- unless @criterion.new?
+  - levels_path = "#{admin_criterion_path(@criterion)}/levels"
+  %h3=t(:Criterion_levels)
+  %p
+    %a.btn.btn-default{href: url("#{levels_path}/new")}=t(:Criterion_level_new)
+
+  - if @levels.empty?
+    %p=t(:Criterion_levels_empty)
+  - else
+    %table.table.table-bordered
+      %thead
+        %tr
+          %th=t(:Criterion_level_points)
+          %th=t(:Description)
+          %th=t(:Actions)
+      %tbody
+        - @levels.each do |level|
+          - level_path = "#{levels_path}/#{level.points}"
+          %tr
+            %td=level.points
+            %td&= level.description
+            %td
+              %a.btn.btn-default.btn-sm{href: url("#{level_path}/edit")}=t(:Edit)
+              %form{method: 'post', action: url("#{level_path}/delete"), style: 'display:inline', onsubmit: 'return confirm(this.dataset.confirm)', data: {confirm: t(:Criterion_level_confirm_delete)}}
+                %button.btn.btn-danger.btn-sm{type: 'submit'}=t(:Delete)

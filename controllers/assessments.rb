@@ -8,6 +8,23 @@
 
 # @!group Assessments
 
+helpers do
+  def assessment_criterion_orders
+    submitted = params.fetch('criterion', {})
+    halt 422, t(:Assessment_criteria_invalid) unless submitted.is_a?(Hash)
+
+    known_ids = Criterion.where(id: submitted.keys).select_map(:id)
+    submitted.to_h do |id, value|
+      raw = value.to_s.strip
+      order = CriterionLevel.parse_points(raw)
+      unless known_ids.include?(id) && (raw.empty? || order)
+        halt 422, t(:Assessment_criteria_invalid)
+      end
+      [id, order]
+    end
+  end
+end
+
 ASSESSMENT_DATETIME_FIELDS=[:start_time_evaluation, :end_time_evaluation, :start_time_feedback, :end_time_feedback]
 
 def assessment_datetime_values(params)
@@ -76,6 +93,33 @@ def course_assistant_for_assessment?(assessment, user_id)
 end
 
 
+def student_for_assessment_preview(assessment, student_id)
+  manager = group_product_manager?(assessment.course)
+  assistant_teams = assistant_visible_team_ids_for(assessment, session['user_id'])
+  halt 403 unless manager || (!assessment[:product_assessment] && assistant_teams.any?)
+
+  student = User[student_id]
+  halt 404 unless student && StudentCourse[course_id: assessment[:course_id], student_id: student.id]
+  unless manager
+    halt 403 if StudentTeam.where(team_id: assistant_teams, student_id: student.id).empty?
+  end
+
+  student
+end
+
+get '/assessment/:id/student/:student_id/preview/:section' do |id, student_id, section|
+  halt 404 unless %w[survey feedback].include?(section)
+  @assessment = Assessment[id] || halt(404)
+  @preview_student = student_for_assessment_preview(@assessment, student_id)
+  if @assessment[:product_assessment]
+    redirect url("/assessment/#{id}/products?preview_student=#{@preview_student.id}&preview_section=#{section}")
+  end
+
+  @preview_section = section
+  headers 'Cache-Control' => 'private, no-store'
+  haml :'assessments/student_preview', escape_html: true, layout_options: {escape_html: false}
+end
+
 get '/assessments' do
   halt 403 unless (auth_to('assessment_view'))
 
@@ -95,6 +139,7 @@ get '/assessment/:id/delete' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
 
@@ -107,6 +152,7 @@ post '/assessment/:id/delete' do |id|
   assessment_id=params['assessment_id']
   @assessment=Assessment[assessment_id]
   raise Coeval::NoAssessmentIdError, assessment_id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   course_id=@assessment[:course_id]
@@ -119,24 +165,47 @@ post '/assessment/:id/delete' do |id|
 end
 
 
-get '/assessment/:id' do |id|
-  halt 403 unless (auth_to('assessment_view') or auth_to('assessment_evaluate'))
-  @user=User[session["user_id"]]
-  @assessment=Assessment[id]
+get '/assessment/:id/?' do |id|
+  @user = User[session['user_id']] if session['user']
+  may_view = auth_to('assessment_view') || auth_to('assessment_evaluate')
+  halt 403 unless @user && @user[:active]
+  @assessment = Assessment[id]
+  halt 403 unless @assessment || may_view
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  @assistant_assessment_access=course_assistant_for_assessment?(@assessment, session['user_id'])
+  course = @assessment.course
+  @assistant_assessment_access = course_assistant_for_assessment?(@assessment, @user.id)
+  @staff_product_overview = @assessment[:product_assessment] &&
+    (course[:teacher_id] == @user.id || @assistant_assessment_access)
+  halt 403 unless may_view || @staff_product_overview
+
+  if @assessment[:product_assessment] && !@staff_product_overview && !group_product_manager?(course)
+    redirect url("/assessment/#{id}/products")
+  end
   if @assistant_assessment_access
-    halt 403 unless assistant_can_access_assessment?(@assessment, session['user_id'])
+    halt 403 unless assistant_can_access_assessment?(@assessment, @user.id)
+  end
+  if @staff_product_overview
+    products = Coeval::GroupProducts.new(@assessment)
+    @staff_product_teams = products.teams
+    @staff_delivered_ids = products.products.select_map(:team_id)
+    @staff_reviewed_ids = products.reviews.where(reviewer_id: @user.id, staff_review: true).select_map(:team_id)
+    @staff_review_open = course[:active] && @assessment[:active] && @assessment.moment_to_evaluate?
   end
   @gs=Coeval::GradingSystem.new(@assessment)
-  @teams_summary=@assessment.teams_completation_rate
+  @teams_summary = @assessment[:product_assessment] ? {} : @assessment.teams_completation_rate
   if @assistant_assessment_access
     @assistant_assigned_team_ids=assistant_visible_team_ids_for(@assessment, session['user_id'])
     @teams_summary.select! {|team_id, _team_data| @assistant_assigned_team_ids.include?(team_id)}
   end
   if auth_to('assessment_admin')
     @course_students=@assessment.course.students.order(:name)
-    @teams_for_assignment=@assessment.teams.order(:name)
+    @teams_for_assignment=@assessment.teams.order(:name).all
+    if group_product_manager?(course) && !@assistant_assessment_access
+      source_ids = Team.select(:assessment_id).distinct
+      @team_copy_sources = Assessment.where(course_id: course.id, id: source_ids)
+                                     .exclude(id: @assessment.id).order(:name, :id).all
+    end
+    @teams_with_votes = Team.ids_with_votes(@teams_for_assignment.map(&:id))
     @student_team_ids=$db[:student_teams]
                       .join(:teams, id: :team_id)
                       .where(assessment_id:@assessment[:id])
@@ -152,6 +221,8 @@ get '/assessment/:id/preview' do |id|
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
 
+  redirect url("/assessment/#{id}/products/preview/student") if @assessment[:product_assessment]
+
   if course_assistant_for_assessment?(@assessment, session['user_id'])
     halt 403 unless assistant_can_access_assessment?(@assessment, session['user_id'])
   end
@@ -164,6 +235,7 @@ get '/assessment/:id/teacher_assignation' do |id|
   halt 403 unless auth_to('assessment_admin')
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   @teams=@assessment.teams.order(:name)
@@ -177,6 +249,7 @@ post '/assessment/:id/teacher_assignation' do |id|
   halt 403 unless auth_to('assessment_admin')
   assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless assessment
+  halt 403 if assessment[:product_assessment] && !group_product_manager?(assessment.course)
   halt 403 if course_assistant_for_assessment?(assessment, session['user_id'])
 
   team_ids=Array(params['team_ids']).map(&:to_i).uniq
@@ -205,6 +278,7 @@ post '/assessment/:id/teams' do |id|
   halt 403 unless auth_to('assessment_admin')
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   name=params['name'].to_s.strip
@@ -213,23 +287,62 @@ post '/assessment/:id/teams' do |id|
     redirect back
   end
 
-  Team.find_or_create(name:name, assessment_id:@assessment[:id]) do |team|
-    team.teacher_id=params['teacher_id'].to_s.empty? ? @assessment.course[:teacher_id] : params['teacher_id']
+  $db.transaction do
+    @assessment.lock!
+    Team.find_or_create(name:name, assessment_id:@assessment[:id]) do |team|
+      team.teacher_id=params['teacher_id'].to_s.empty? ? @assessment.course[:teacher_id] : params['teacher_id']
+    end
   end
   add_message(t(:Team_created, team_name:name))
   redirect url("/assessment/#{@assessment[:id]}")
+end
+
+post '/assessment/:id/teams/copy' do |id|
+  halt 403 unless auth_to('assessment_admin')
+  validate_group_product_token!
+  assessment = Assessment[id] || halt(404)
+  halt 403 unless group_product_manager?(assessment.course) &&
+    !course_assistant_for_assessment?(assessment, session['user_id'])
+
+  source_id = params['source_assessment_id'].to_i
+  halt 422 if source_id == assessment.id
+  outcome = $db.transaction do
+    locked = Assessment.where(course_id: assessment[:course_id], id: [assessment.id, source_id])
+                       .order(:id).for_update.all.to_h { |item| [item.id, item] }
+    source = locked[source_id] || halt(404)
+    target = locked[assessment.id] || halt(404)
+    source_teams = source.teams.all
+    target_teams = target.teams.all
+    source_students = StudentTeam.where(team_id: source_teams.map(&:id)).select_map(:student_id)
+    target_students = StudentTeam.where(team_id: target_teams.map(&:id)).select_map(:student_id)
+
+    if source_teams.empty?
+      :Copy_teams_source_empty
+    elsif target[:product_assessment] && Team.ids_with_votes(target_teams.map(&:id)).any?
+      :Student_team_has_votes
+    elsif (source_teams.map(&:name) & target_teams.map(&:name)).any? || (source_students & target_students).any?
+      :Copy_teams_conflict
+    else
+      source_teams.each { |team| team.copy_to_assessment(target.id) }
+      :Copy_teams_success
+    end
+  end
+
+  add_message(t(outcome), outcome == :Copy_teams_success ? :success : :error)
+  redirect url("/assessment/#{assessment.id}?teams=open#assessment-teams"), 303
 end
 
 post '/assessment/:id/student_teams' do |id|
   halt 403 unless auth_to('assessment_admin')
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
   team=Team[params['team_id']]
   raise Coeval::NoTeamIdError, params['team_id'] unless team
   halt 403 unless team[:assessment_id].to_i==@assessment[:id].to_i
 
-  student_ids=Array(params['student_ids']).map(&:to_i)
+  student_ids=Array(params['student_ids']).map(&:to_i).uniq
   if student_ids.empty?
     add_message(t(:No_students_selected), :error)
     redirect back
@@ -238,15 +351,50 @@ post '/assessment/:id/student_teams' do |id|
   course_student_ids=StudentCourse.where(course_id:@assessment[:course_id], student_id:student_ids).map(:student_id)
   halt 403 unless course_student_ids.length==student_ids.length
 
-  team_ids=@assessment.teams.map(:id)
   $db.transaction do
-    StudentTeam.where(team_id:team_ids, student_id:student_ids).delete
-    student_ids.each do |student_id|
-      StudentTeam.find_or_create(team_id:team[:id], student_id:student_id)
+    @assessment.lock!
+    team_ids = @assessment.teams.select_map(:id)
+    assignments = StudentTeam.where(team_id: team_ids, student_id: student_ids)
+    already_assigned_ids = assignments.where(team_id: team.id).select_map(:student_id)
+    moving_ids = student_ids - already_assigned_ids
+    unless moving_ids.empty?
+      locked_team_ids = Team.ids_with_votes(team_ids)
+      if locked_team_ids.include?(team.id) ||
+         !assignments.where(team_id: locked_team_ids, student_id: moving_ids).empty?
+        halt 409, t(:Student_team_has_votes)
+      end
+
+      assignments.where(student_id: moving_ids).delete
+      moving_ids.each do |student_id|
+        StudentTeam.create(team_id: team.id, student_id: student_id)
+      end
     end
   end
   add_message(t(:Students_assigned_to_team, count:student_ids.length, team_name:team[:name]))
   redirect url("/assessment/#{@assessment[:id]}")
+end
+
+post '/assessment/:id/teams/:team_id/students/:student_id/remove' do |id, team_id, student_id|
+  halt 403 unless auth_to('assessment_admin')
+  validate_group_product_token!
+  assessment = Assessment[id] || halt(404)
+  halt 403 unless group_product_manager?(assessment.course)
+
+  $db.transaction do
+    assessment.lock!
+    halt 404 if assessment.teams.where(id: team_id).empty? ||
+      StudentTeam.where(team_id: team_id, student_id: student_id).empty?
+    halt 409, t(:Student_team_has_votes) if Team.ids_with_votes([team_id]).any?
+    Team.remove_student_from_teams(student_id, [team_id])
+  end
+
+  add_message(t(:Student_removed_from_team))
+  path = case params['return_to']
+         when 'course' then "/course/#{assessment[:course_id]}"
+         when 'team' then "/team/#{team_id}"
+         else "/assessment/#{assessment.id}"
+         end
+  redirect url(path), 303
 end
 
 get '/assessment/:id/edit' do |id|
@@ -254,8 +402,8 @@ get '/assessment/:id/edit' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
-  @criteria_hash=@assessment.criteria_hash
   haml "assessments/edit".to_sym, escape_html: false
 end
 
@@ -313,9 +461,8 @@ get '/assessment/:id/duplicate' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
-
-  @criteria_hash=@assessment.criteria_hash
 
   now = Time.now
   month = 30 * 24 * 60 * 60
@@ -336,9 +483,10 @@ post '/assessment/:id/duplicate' do |id|
   original_assessment_id=params['origin_id']
   @assessment=Assessment[original_assessment_id]
   raise Coeval::NoAssessmentIdError, original_assessment_id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
-  @criteria_hash=@assessment.criteria_hash
+  orders = assessment_criterion_orders
   datetime_values=assessment_datetime_values(params)
   halt_invalid_assessment_datetime_order(datetime_values)
   # Primero, genero el archivo de copia
@@ -346,6 +494,11 @@ post '/assessment/:id/duplicate' do |id|
   $db.transaction(:rollback=>:reraise) do
 
     @new_assessment=Assessment.create(
+      **@assessment.values.slice(*Coeval::GroupProducts::WEIGHT_COLUMNS.values),
+      product_assessment: @assessment[:product_assessment],
+      product_voter_count: @assessment[:product_voter_count],
+      product_delivery_mode: @assessment[:product_delivery_mode],
+      product_self_evaluation: @assessment[:product_self_evaluation],
       name:params["name"].strip,
       course_id:@assessment[:course_id],
       description:params["description"],
@@ -359,21 +512,12 @@ post '/assessment/:id/duplicate' do |id|
       end_time_feedback:datetime_values[:end_time_feedback]
     )
     new_assessment_id=@new_assessment[:id]
-    params['criterion'].each_pair do |index, order|
-      if order.strip!=""
-        AssessmentCriterion.create(assessment_id: new_assessment_id,
-                                   criterion_id: index,
-                                   criterion_order:order)
-      end
-    end
+    @new_assessment.update_criteria(orders, replace: true) unless orders.empty?
 
     @assessment.teams.each do |team|
       team_id=team[:id]
       if !params['team_active'].nil? and params['team_active'][team_id.to_s]
-        new_team=Team.create(name: params['team_name'][team_id.to_s], assessment_id:new_assessment_id)
-
-        $db.run("INSERT INTO student_teams (student_id, team_id) SELECT student_id, #{new_team[:id]} FROM
-student_teams WHERE team_id=#{team_id}")
+        team.copy_to_assessment(new_assessment_id, name: params['team_name'][team_id.to_s])
       end
     end
   end
@@ -394,39 +538,42 @@ post '/assessment/:id/edit' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
+  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   datetime_values=assessment_datetime_values(params)
   halt_invalid_assessment_datetime_order(datetime_values)
 
-  if params["name"].length>0
-    #$log.info(params)
-    @assessment.update(name:params["name"].strip,
-                       description:params["description"],
-                       active:!params["active"].nil?,
-                       grade_system: params['grade_system'].strip,
-                       grade_parameter_1: params['grade_parameter_1']=="" ? nil : params['grade_parameter_1'],
-                       grade_parameter_2: params['grade_parameter_2']=="" ? nil : params['grade_parameter_2'],
-                       start_time_evaluation:datetime_values[:start_time_evaluation],
-                       end_time_evaluation:datetime_values[:end_time_evaluation],
-                       start_time_feedback:datetime_values[:start_time_feedback],
-                       end_time_feedback:datetime_values[:end_time_feedback]
-                       )
-
-
-  end
-
-  params.fetch("criterion", {}).each_pair do |criterion_id, criterion_order|
-    if criterion_order.strip.length>0
-      ac=AssessmentCriterion.find_or_create(assessment_id:id, criterion_id:criterion_id)
-      ac.update(criterion_order:criterion_order)
-    else
-      AssessmentCriterion.where(assessment_id:id, criterion_id:criterion_id).delete
+  orders = assessment_criterion_orders
+  replace_criteria = params['replace_criteria'] == '1'
+  product_options = if @assessment[:product_assessment]
+                      group_product_weight_options.merge(group_product_delivery_options)
+                    else
+                      {}
+                    end
+  $db.transaction do
+    @assessment.lock!
+    if replace_criteria || !orders.empty?
+      halt 409, t(:Product_assessment_criteria_locked) if @assessment.product_criteria_locked?
+      @assessment.update_criteria(orders, replace: replace_criteria)
     end
 
-  end
+    if params["name"].length>0
+      @assessment.update(name:params["name"].strip,
+                         description:params["description"],
+                         active:!params["active"].nil?,
+                         grade_system: params['grade_system'].strip,
+                         grade_parameter_1: params['grade_parameter_1']=="" ? nil : params['grade_parameter_1'],
+                         grade_parameter_2: params['grade_parameter_2']=="" ? nil : params['grade_parameter_2'],
+                         start_time_evaluation:datetime_values[:start_time_evaluation],
+                         end_time_evaluation:datetime_values[:end_time_evaluation],
+                         start_time_feedback:datetime_values[:start_time_feedback],
+                         end_time_feedback:datetime_values[:end_time_feedback]
+                         )
+    end
 
-  @criteria_hash=@assessment.criteria_hash
+    @assessment.update(product_options) unless product_options.empty?
+  end
 
   haml "assessments/edit".to_sym, escape_html: false
 end
@@ -490,21 +637,26 @@ end
 
 
 get '/assessment/:id/from/:student_from/to/:student_to' do |id, student_from_id, student_to_id|
-  halt 403 unless (auth_to('assessment_evaluate'))
-
-  if not is_session_user(student_from_id)
-    halt 403
-  end
-
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id if !@assessment
+  halt 404 if @assessment[:product_assessment]
+  if params['preview'] == '1'
+    @preview_student = student_for_assessment_preview(@assessment, student_from_id)
+    headers 'Cache-Control' => 'private, no-store'
+    halt 403 unless @preview_student[:active] && @assessment[:active] && @assessment.course[:active] &&
+      @preview_student.authorizations.any? { |authorization| authorization.id == 'assessment_evaluate' }
+  else
+    halt 403 unless auth_to('assessment_evaluate') && is_session_user(student_from_id)
+  end
+  halt 403 unless @assessment.moment_to_evaluate?
   @student_from=User[student_from_id]
   raise Coeval::NoUserIdError, student_from_id if !@student_from
   @student_to=User[student_to_id]
   raise Coeval::NoUserIdError, student_to_id if !@student_to
 
   @cem=Coeval::CoevaluationManager.new(@assessment, @student_from, @student_to)
-  unless @cem.valid?
+  unless @cem.valid?(persist: false)
+    halt 404 if @preview_student
     add_message(@cem.result.message)
     redirect back
   end
@@ -520,6 +672,8 @@ post '/assessment/receive_response' do
   halt 403 unless (auth_to('assessment_evaluate'))
   @assessment=Assessment[params["assessment_id"]]
   raise Coeval::NoAssessmentIdError, params["assessment_id"] if !@assessment
+  halt 404 if @assessment[:product_assessment]
+  halt 403 unless @assessment.moment_to_evaluate?
   @student_from=User[params["student_from"]]
   raise Coeval::NoUserIdError, params["student_from"] if !@student_from
   @student_to=User[params["student_to"]]
@@ -529,29 +683,29 @@ post '/assessment/receive_response' do
     halt 403
   end
 
-  @cem=Coeval::CoevaluationManager.new(@assessment, @student_from, @student_to)
-  unless @cem.valid?
-    add_result(@cem.resultmessage)
-    redirect back
-  end
-
-  if @cem.student_assessment[:complete]
-    add_message(t(:Assessment_already_complete), :warning)
-    redirect back
-  end
-
-  @cem.update_assessment(params)
-
-  if params['save_and_submit']
-    complete_assessment=@cem.validate_complete_assessment
-
-    if not complete_assessment
+  incomplete = $db.transaction do
+    @assessment.lock!
+    halt 403 unless @assessment.moment_to_evaluate?
+    @cem = Coeval::CoevaluationManager.new(@assessment, @student_from, @student_to)
+    unless @cem.valid?
       add_result(@cem.result)
-      redirect url("/assessment/#{@assessment[:id]}/from/#{@student_from[:id]}/to/#{@student_to[:id]}")
+      redirect back
     end
+
+    if @cem.student_assessment[:complete]
+      add_message(t(:Assessment_already_complete), :warning)
+      redirect back
+    end
+
+    @cem.update_assessment(params)
+    params['save_and_submit'] && !@cem.validate_complete_assessment
   end
+
   add_result(@cem.result)
-  redirect url("/assessment/#{@assessment[:id]}")
+  if incomplete
+    redirect url("/assessment/#{@assessment.id}/from/#{@student_from.id}/to/#{@student_to.id}")
+  end
+  redirect url("/assessment/#{@assessment.id}")
 
 end
 
@@ -570,7 +724,7 @@ post '/assessment/:id/schedule/:action' do |id, action|
   assessment = Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless assessment
   halt 403 unless can_manage_assessment_schedule?(assessment)
-  halt 404 unless %w[open_evaluation open_feedback close_feedback].include?(action)
+  halt 404 unless %w[open_evaluation close_evaluation open_feedback close_feedback].include?(action)
 
   now = Time.now
   week = 7 * 24 * 60 * 60
@@ -590,6 +744,8 @@ post '/assessment/:id/schedule/:action' do |id, action|
                end
              end
              changes
+           when 'close_evaluation'
+             {end_time_evaluation: [assessment[:end_time_evaluation], now].compact.min}
            when 'open_feedback'
              {end_time_evaluation: now, start_time_feedback: now, end_time_feedback: now + week}
            when 'close_feedback'

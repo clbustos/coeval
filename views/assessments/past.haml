@@ -1,0 +1,22 @@
+- title(t(:Past_assessments))
+%h1=t(:Past_assessments)
+%p
+  %a.btn.btn-default{href: url('/')}=t(:My_Dashboard)
+
+- if @past_assessments.empty?
+  %p=t(:No_past_assessments)
+- else
+  %table.table
+    %thead
+      %tr
+        %th{scope: 'col'}=t(:Assessment)
+        %th{scope: 'col'}=t(:Course)
+        %th{scope: 'col'}=t(:end_time_evaluation)
+        %th{scope: 'col'}=t(:end_time_feedback)
+    %tbody
+      - @past_assessments.each do |assessment|
+        %tr
+          %th{scope: 'row'}&= assessment[:name]
+          %td&= assessment.course_name
+          %td&= assessment.formatted_datetime(:end_time_evaluation)
+          %td&= assessment.formatted_datetime(:end_time_feedback)

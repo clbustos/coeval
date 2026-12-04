@@ -36,24 +36,62 @@ class Assessment < Sequel::Model
     StudentAssessment.where(team_id: teams.map {|team| team[:id]})
   end
   def criteria_hash
-    @criteria_hash||=      AssessmentCriterion.where(assessment_id:self[:id]).to_hash(:criterion_id, :criterion_order)
-
+    AssessmentCriterion.where(assessment_id: id).to_hash(:criterion_id, :criterion_order)
   end
+
+  def product_criteria_locked?
+    self[:product_assessment] && !$db[:group_product_reviews].where(team_id: teams.select(:id)).empty?
+  end
+
+  def criteria_with_responses
+    if self[:product_assessment]
+      team_ids = teams.select(:id)
+      review_ids = $db[:group_product_reviews].where(team_id: team_ids).select(:id)
+      group_ids = GroupProductResponse.where(review_id: review_ids).distinct.select_map(:criterion_id)
+      external_ids = ExternalProductResponse.where(review_id: review_ids).distinct.select_map(:criterion_id)
+      return group_ids | external_ids
+    end
+
+    AssessmentResponse.where(student_assessment_id: student_assessments.select(:id))
+      .distinct.select_map(:criterion_id)
+  end
+
+  # The caller locks this assessment while changing its criteria.
+  def update_criteria(orders, replace:)
+    assignments = AssessmentCriterion.where(assessment_id: id)
+    removed_ids = orders.select { |_, order| order.nil? }.keys
+    removed_ids |= assignments.select_map(:criterion_id) - orders.keys if replace
+    removable_ids = removed_ids - criteria_with_responses
+    assignments.where(criterion_id: removable_ids).delete unless removable_ids.empty?
+
+    orders.each do |criterion_id, order|
+      next if order.nil?
+
+      assignment = assignments.first(criterion_id: criterion_id) ||
+        AssessmentCriterion.new(assessment_id: id, criterion_id: criterion_id)
+      assignment.set(criterion_order: order).save_changes
+    end
+  end
+
   def teacher
     User[course[:teacher_id]]
   end
   def teams
     Team.where(:assessment_id=>self[:id])
   end
-  def moment_to_evaluate?
-    now=Time.now
+  def moment_to_evaluate?(now = Time.now)
     correct_start=self[:start_time_evaluation].nil? || self[:start_time_evaluation]<=now
-    correct_end=self[:end_time_evaluation].nil? || self[:end_time_evaluation]>=now
+    correct_end=self[:end_time_evaluation].nil? || self[:end_time_evaluation]>now
 
     correct_start and correct_end
   end
-  def feedback_moment?
-    now=Time.now
+  def periods_ended?(now = Time.now)
+    evaluation_end = self[:end_time_evaluation]
+    feedback_end = self[:end_time_feedback]
+    evaluation_end && feedback_end && evaluation_end <= now && feedback_end < now
+  end
+
+  def feedback_moment?(now = Time.now)
     correct_start=self[:start_time_feedback].nil? || self[:start_time_feedback]<=now
     correct_end=self[:end_time_feedback].nil? || self[:end_time_feedback]>=now
 
@@ -143,29 +181,19 @@ WHERE student_id IN (?,?) and assessment_id=?', student_from[:id],
 c.criterion_type as criterion_type, ac.criterion_id, points, description as level_description FROM criteria c INNER JOIN
  assessment_criteria ac ON ac.criterion_id=c.id
 LEFT JOIN criterion_levels cl ON ac.criterion_id=cl.criterion_id
-WHERE assessment_id=? ORDER BY criterion_order, points DESC", self[:id]].all
-    out2=out.inject({}) do |ac,v|
-      ac[v[:criterion_order]]||={criterion_order: v[:criterion_order],
-                                 criterion_id: v[:criterion_id],
-                                 criterion_name: v[:criterion_name],
-                                 criterion_type: v[:criterion_type],
-                                 levels:{}
-      }
-
-      ac[v[:criterion_order]][:levels][v[:points]]=v unless v[:points].nil?
-      ac
-    end
-    out2.sort_by {|k,v| v[:criterion_order]}.map do |pair|
-      v=pair[1]
-      #$log.info(v[:levels])
-      if v[:levels].length>0
-        levels_o=v[:levels].sort_by {|k,v| -k}.map { |pair2|
-          p2=pair2[1]
-          {points:p2[:points], description:p2[:level_description]}
-        }
-        v[:levels]=levels_o
+WHERE assessment_id=? ORDER BY criterion_order, ac.criterion_id, points DESC", self[:id]].all
+    out.group_by { |row| row[:criterion_id] }.values.map do |rows|
+      first = rows.first
+      levels = rows.filter_map do |row|
+        { points: row[:points], description: row[:level_description] } unless row[:points].nil?
       end
-      v
+      {
+        criterion_order: first[:criterion_order],
+        criterion_id: first[:criterion_id],
+        criterion_name: first[:criterion_name],
+        criterion_type: first[:criterion_type],
+        levels: levels
+      }
     end
   end
 

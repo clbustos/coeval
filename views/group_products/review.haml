@@ -1,0 +1,15 @@
+- review_back_path = url(@review_from_dashboard ? '/' : "/assessment/#{@assessment.id}")
+!= partial(:assessment_schedule, locals: {assessment: @assessment, fields: [:start_time_evaluation, :end_time_evaluation]})
+.header
+  %h2&=title(@assessment[:name])
+%ul.breadcrumb
+  - if @review_from_dashboard
+    %li
+      %a{href: review_back_path}=t(:Back_to_dashboard)
+  - else
+    %li
+      %a{href: url("/course/#{@product_course.id}")}&=@product_course[:name]
+    %li
+      %a{href: review_back_path}&=@assessment[:name]
+  %li.active&=@product_teams[@review_team_id][:name]
+!= partial('group_products/review_panel', locals: {team_id: @review_team_id, read_only: false, focused_review: true, review_back_path: review_back_path})

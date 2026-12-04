@@ -28,15 +28,10 @@
 %div.list-group
   - @structure.each do |criterion|
     %div.list-group-item
-      %h4.list-group-item-heading=criterion[:criterion_name]
-      - if criterion[:criterion_type]=='ordered_levels'
-        - criterion[:levels].each do |level|
-          %div.radio
-            %label
-              %input{type:'radio', disabled:true}
-              =level[:description]
-              ="(#{t(:points, points:level[:points])})"
-      - elsif criterion[:criterion_type]=='open_ended'
-        %textarea.form-control{rows:'3', disabled:true, placeholder:t(:Open_ended_response_placeholder)}
+      - if criterion[:criterion_type] == 'open_ended'
+        %h4.list-group-item-heading&=criterion[:criterion_name]
+        %textarea.form-control{rows: 3, disabled: true, placeholder: t(:Open_ended_response_placeholder)}
+      - else
+        != partial(:criterion_radios, locals: {criterion: criterion, field_name: criterion[:criterion_id], selected: nil, read_only: true, required: false})
 
 %a.btn.btn-default{:href=>url("/assessment/#{@assessment[:id]}")}=t(:Back_to_assessment)

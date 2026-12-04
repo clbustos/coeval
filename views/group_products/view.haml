@@ -1,0 +1,166 @@
+%h1= @assessment[:name]
+%p= @product_course[:name]
+- if @product_preview_role
+  .alert.alert-info{role: 'status'}
+    %strong=t(:Group_product_preview_notice)
+    %p=t("group_product_preview_context.#{@product_preview_role}")
+  %p
+    != partial('group_products/preview_buttons', locals: {assessment: @assessment})
+    %a.btn.btn-default{href: url(@product_base)}=t(:Back_to_assessment)
+- if @product_manager && !@product_task
+  %a.btn.btn-default{href: url("/assessment/#{@assessment[:id]}")}=t(:Back_to_assessment)
+
+  %h2#product-group-progress=t(:Product_progress_by_group)
+  - total = @product_teams.size
+  - percent = total.zero? ? 0 : (100.0 * @products.size / total).round(1)
+  %p= "#{@products.size} de #{total} grupos entregaron su producto (#{percent} %)."
+  %table.table
+    %thead
+      %tr
+        %th Grupo
+        %th Producto
+        %th Grupos pendientes de evaluar
+    %tbody
+      - @product_teams.each do |team_id, team|
+        %tr
+          %td= team[:name]
+          %td
+            - if @products[team_id]
+              != partial('group_products/resource', locals: {product: @products[team_id], base: @product_base})
+            - else
+              Pendiente de entrega
+          %td= @pending[team_id]
+
+  %h2=t(:Product_progress_by_evaluator)
+  %p El porcentaje se calcula sobre todos los grupos de la evaluación. Para un grupo evaluador, cada producto cuenta como evaluado cuando reúne los votos requeridos.
+  %table.table#product-evaluator-progress
+    %thead
+      %tr
+        %th{scope: 'col'} Evaluador
+        %th{scope: 'col'} Tipo
+        %th{scope: 'col'} Grupos evaluados
+        %th{scope: 'col'} Grupos que le corresponde evaluar
+        %th{scope: 'col'} Avance sobre el total
+    %tbody
+      - roles = { teacher: 'Docente', external: 'Revisor externo', group: 'Grupo' }
+      - @evaluator_progress.each do |row|
+        - percentage = total.zero? ? 0 : (100.0 * row[:completed] / total).round(1)
+        %tr
+          %th{scope: 'row'}= row[:name]
+          %td= roles.fetch(row[:role])
+          %td= "#{row[:completed]} de #{total}"
+          %td= row[:assigned]
+          %td= "#{percentage} %"
+
+  %section#product-results
+    - if @results_by_team.empty?
+      %h2=t(:Group_product_results)
+      %p=t(:Group_product_no_feedback)
+    - else
+      != partial('group_products/results')
+    %p
+      %a.btn.btn-default{href: url("#{@product_base}/results.xlsx")}=t(:Export_to_Excel)
+
+  %a.btn.btn-default{href: url("/assessment/#{@assessment[:id]}/edit")}=t(:Edit)
+  %a.btn.btn-default{href: url("/course/#{@product_course[:id]}/external-evaluators")} Evaluadores externos del curso
+
+  %p
+    != partial('group_products/preview_buttons', locals: {assessment: @assessment})
+
+  %h2 Configuración de la evaluación de productos
+  %form{method: 'post', action: url("#{@product_base}/settings")}
+    %input{type: 'hidden', name: '_csrf', value: group_product_token}
+    != partial('group_products/settings', locals: {voter_count: @assessment[:product_voter_count], self_evaluation: @assessment[:product_self_evaluation], assessment: @assessment})
+    %button.btn.btn-primary{type: 'submit'} Guardar configuración
+
+  != partial('group_products/external_assignments')
+
+- if @product_task == 'assignments'
+  %p
+    %a.btn.btn-default{href: url("/assessment/#{@assessment.id}")}=t(:Back_to_assessment)
+    %a.btn.btn-default{href: url("/course/#{@product_course.id}/external-evaluators")}=t(:External_evaluators)
+  != partial('group_products/external_assignments')
+
+- preview_query = @preview_student ? "&preview_student=#{@preview_student.id}&preview_section=#{@preview_section}" : ""
+- read_only = !!(@preview_student || @product_preview_role)
+- if @preview_student
+  .alert.alert-info{role: 'status'}=t(:Student_view_preview, student: @preview_student[:name])
+  %p
+    != partial(:student_preview_buttons, locals: {assessment: @assessment, student_id: @preview_student.id})
+    %a.btn.btn-default{href: url("/assessment/#{@assessment.id}")}=t(:Back_to_assessment)
+
+- if @student_view_unavailable
+  %p=t(:Student_view_unavailable)
+- elsif @preview_section != 'feedback' && (@product_task == 'delivery' || (!@product_task && !@product_manager))
+  - @my_teams.each_with_index do |team_id, index|
+    - product = @products[team_id]
+    - can_edit = @product_window && !@locked_products.include?(team_id)
+    - editing = product && can_edit && (@product_task == 'delivery' || params['edit_team'] == team_id.to_s)
+    %h2{id: ('submit-product' if index.zero?)}= "Producto de #{@product_teams[team_id][:name]}"
+    - if product
+      .alert.alert-success{id: "saved-product-#{team_id}"}
+        %p
+          %strong=t(:Group_product_submitted)
+        != partial('group_products/resource', locals: {product: product, base: @product_base, show_url: true, embed_video: true})
+        - if can_edit && !editing && !@product_preview_role
+          %p
+            %a.btn.btn-default{href: url("#{@product_base}?task=delivery#{preview_query}#product-form-#{team_id}")}=t(:Edit)
+    - if can_edit && (product.nil? || editing || @product_preview_role)
+      %form{id: "product-form-#{team_id}", method: ('post' unless read_only), enctype: 'multipart/form-data', action: (url("#{@product_base}/#{team_id}/submit") unless read_only)}
+        - unless read_only
+          %input{type: 'hidden', name: '_csrf', value: group_product_token}
+        %fieldset{disabled: read_only}
+          - if @group_products.accepts_files?
+            .form-group
+              %label{for: "file-#{team_id}"} Archivo (hasta 25 MiB)
+              %input{id: "file-#{team_id}", type: 'file', name: 'product_file'}
+              - if product && product[:filename]
+                .checkbox
+                  %label
+                    %input{type: 'checkbox', name: 'remove_product_file', value: '1'}
+                    =t(:Group_product_remove_file)
+          - if @group_products.accepts_links?
+            .form-group
+              %label{for: "url-#{team_id}"}=t(:Group_product_external_link)
+              %input.form-control{id: "url-#{team_id}", type: 'url', name: 'external_url', maxlength: 2048, value: product && product[:external_url]}
+          %button.btn.btn-primary{type: 'submit'}=t(editing ? :Save : :Deliver_group_product)
+          - if editing && @product_task != 'delivery'
+            %a.btn.btn-default{href: url("#{@product_base}#{preview_query.sub(/\A&/, '?')}#saved-product-#{team_id}")}=t(:Cancel)
+    - elsif @locked_products.include?(team_id)
+      %p El producto ya recibió una evaluación y quedó cerrado para cambios.
+    - elsif @product_task == 'delivery'
+      %p=t(:No_time_to_evaluate)
+
+  - if @product_task == 'delivery'
+    != partial('group_products/task_buttons', locals: {status: UserDashboardInfo.new(@product_user).product_task_status(@assessment), path: @product_base, query: preview_query, show_delivery: false, show_review_actions: true})
+
+- if !@student_view_unavailable && @preview_section != 'feedback' && (['self_evaluation', 'review'].include?(@product_task) || (!@product_task && !@product_manager))
+  - if @my_teams.any? || @review_targets.any? || @product_manager
+    - review_label = @my_teams.any? ? :Review_group_products : :Review_products
+    %h2#review-products=t(@product_task == 'self_evaluation' ? :Self_evaluate_group_product : review_label)
+    - if @review_targets.empty?
+      %p=t(:No_other_group_products)
+    != partial(:assessment_schedule, locals: {assessment: @assessment, fields: [:start_time_evaluation, :end_time_evaluation]})
+    - if @product_task != 'self_evaluation' && @peer_targets.any?
+      - if @assessment[:product_voter_count]
+        %p= "Cada producto requiere #{@assessment[:product_voter_count]} voto(s) de tu grupo."
+      - else
+        %p Cada integrante de tu grupo debe votar por cada producto.
+    - if @product_window && (@review_targets & @waiting_peer_targets).any?
+      %p.alert.alert-info=t(:Group_product_waiting_for_submissions)
+    - unless @product_window
+      %p La evaluación de productos está cerrada.
+    - if @all_reviews_completed
+      != partial(:evaluation_concluded)
+    - @review_targets.each do |team_id|
+      != partial('group_products/review_panel', locals: {team_id: team_id, read_only: read_only, focused_review: false})
+
+
+- if (@preview_section == 'feedback' || @product_task == 'feedback') && !@student_view_unavailable
+  != partial(:assessment_schedule, locals: {assessment: @assessment, fields: [:start_time_feedback, :end_time_feedback]})
+  - if !@assessment.feedback_moment?
+    %p=t(:No_time_for_feedback)
+  - elsif @results_by_team.empty?
+    %p=t(:Group_product_no_feedback)
+- if !@student_view_unavailable && @preview_section != 'survey' && (@product_task == 'feedback' || (!@product_task && !@product_manager))
+  != partial('group_products/results')

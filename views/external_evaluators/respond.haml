@@ -1,0 +1,26 @@
+.container
+  %h1 Invitación a evaluar productos grupales
+  %p= "Curso #{@invited_course[:name]}"
+  %p= "Invitación para #{@invitation[:name]} (#{@invitation[:email]})."
+
+  - if @existing_account && !@signed_in_invitee
+    - if session['user']
+      %a.btn.btn-default{href: url('/logout')} Cerrar sesión y volver a abrir la invitación
+    - else
+      %a.btn.btn-primary{href: url('/login')} Iniciar sesión con la cuenta invitada
+  - elsif session['user'] && !@existing_account
+    %a.btn.btn-default{href: url('/logout')} Cerrar sesión y volver a abrir la invitación
+  - else
+    %form{method: 'post', action: url(@invitation_path)}
+      %input{type: 'hidden', name: '_csrf', value: group_product_token}
+      - unless @existing_account
+        .form-group
+          %label{for: 'external-password'} Contraseña (mínimo 12 caracteres)
+          %input.form-control{id: 'external-password', type: 'password', name: 'password', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password'}
+        .form-group
+          %label{for: 'external-confirmation'} Repite la contraseña
+          %input.form-control{id: 'external-confirmation', type: 'password', name: 'password_confirmation', required: true, minlength: 12, maxlength: 128, autocomplete: 'new-password'}
+      %button.btn.btn-primary{type: 'submit', name: 'decision', value: 'accept'} Aceptar invitación
+  %form{method: 'post', action: url(@invitation_path)}
+    %input{type: 'hidden', name: '_csrf', value: group_product_token}
+    %button.btn.btn-default{type: 'submit', name: 'decision', value: 'decline'} Rechazar invitación

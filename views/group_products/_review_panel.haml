@@ -1,0 +1,47 @@
+%section.product-review
+  - unless focused_review
+    %h3&=@product_teams[team_id][:name]
+  - product = @products[team_id]
+  - review = @my_reviews.fetch(team_id, {})
+  - reviewed = review.any?
+  .list-group
+    .list-group-item
+      %span.titulo=t(:Evaluator)
+      %span&= @product_preview_role ? t("group_product_preview_roles.#{@product_preview_role}") : @product_user[:name]
+    .list-group-item
+      %span.titulo=t(:Evaluatee)
+      %span&= @product_teams[team_id][:name]
+    .list-group-item{class: ('list-group-item-success' if reviewed)}
+      %span.titulo=t(:Status)
+      %span=t(reviewed ? :Product_review_completed : :Product_review_pending)
+  - if product
+    != partial('group_products/resource', locals: {product: product, base: @product_base, show_url: focused_review, embed_video: true})
+    - if @product_window && !@waiting_peer_targets.include?(team_id) && !@product_rubric_ready
+      %p=t(:Group_product_missing_criteria)
+    - if @product_window && !@waiting_peer_targets.include?(team_id) && (@product_rubric_ready || (@product_preview_role && @product_criteria.any?))
+      %h3=t(:Criteria)
+      - answers = @responses_by_review.fetch(review[:id], {})
+      %form{method: ('post' unless read_only), action: (url("#{@product_base}/#{team_id}/review") unless read_only)}
+        - unless read_only
+          %input{type: 'hidden', name: '_csrf', value: group_product_token}
+          - if focused_review
+            %input{type: 'hidden', name: (@review_from_dashboard ? 'return_to_dashboard' : 'return_to_assessment'), value: '1'}
+          - if @product_task
+            %input{type: 'hidden', name: 'task', value: @product_task}
+        %fieldset{disabled: read_only}
+          .list-group
+            - @product_criteria.each_with_index do |criterion, index|
+              - id = criterion[:criterion_id]
+              - input_id = "product-criterion-#{team_id}-#{index}"
+              .list-group-item
+                - if criterion[:criterion_type] == 'open_ended'
+                  %label.h4.list-group-item-heading{for: input_id}&=criterion[:criterion_name]
+                  %textarea.form-control{id: input_id, name: "responses[#{id}]", rows: 3, required: true}&=answers[id]
+                - else
+                  != partial(:criterion_radios, locals: {criterion: criterion, field_name: "responses[#{id}]", selected: answers[id], read_only: read_only, required: true})
+          - unless read_only
+            %button.btn.btn-primary{type: 'submit'}=t(:Save_and_Submit)
+          - if focused_review
+            %a.btn.btn-default{href: review_back_path}=t(:Cancel)
+  - else
+    %p=t(:Product_review_waiting_for_delivery)

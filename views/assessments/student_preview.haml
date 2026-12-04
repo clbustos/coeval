@@ -1,0 +1,20 @@
+%h1=@assessment[:name]
+%p
+  != partial(:student_preview_buttons, locals: {assessment: @assessment, student_id: @preview_student.id})
+.alert.alert-info{role: 'status'}=t(:Student_view_preview, student: @preview_student[:name])
+- if !@preview_student[:active] || !@assessment[:active] || !@assessment.course[:active]
+  %p=t(:Student_view_unavailable)
+- elsif @preview_section == 'survey'
+  != partial(:assessment_schedule, locals: {assessment: @assessment, fields: [:start_time_evaluation, :end_time_evaluation]})
+  - if @assessment.moment_to_evaluate?
+    != partial(:students_to_evaluate, locals: {user: @preview_student, assessment: @assessment})
+  - else
+    %p=t(:No_time_to_evaluate)
+- else
+  != partial(:assessment_schedule, locals: {assessment: @assessment, fields: [:start_time_feedback, :end_time_feedback]})
+  - if @assessment.feedback_moment?
+    != partial(:feedback, locals: {user: @preview_student, assessment: @assessment})
+  - else
+    %p=t(:No_time_for_feedback)
+
+%a.btn.btn-default{href: url("/assessment/#{@assessment.id}")}=t(:Back_to_assessment)

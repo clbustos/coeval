@@ -199,8 +199,133 @@ en:
   Change_password: Change password
   Change_password_for_user: Change user %{user_name} password
   Criteria: Criteria
+  Criteria_export: Export Excel
+  Criteria_import: Import Excel
+  Criteria_import_file: Rubric file (.xlsx)
+  Criteria_import_help: Use the criterio_id, points and description columns. criterio_nombre and criterion_type are optional. Matching criteria and levels are updated.
+  Criteria_import_row: Row %{row}.
+  Criteria_import_choose_file: Select an Excel file (.xlsx).
+  Criteria_import_invalid_file: The file could not be read as Excel (.xlsx).
+  Criteria_import_headers: The workbook must contain the criterio_id, points and description columns, with no duplicate headers.
+  Criteria_import_conflicting_metadata: The same criterion has different names or types in the workbook.
+  Criteria_import_invalid_level: The level needs a valid whole-number score and a description within the size limit.
+  Criteria_import_duplicate: There are duplicate records. Check the identifiers and scores in the workbook.
+  Criteria_import_success: Import complete. Criteria processed %{criteria}, levels processed %{levels}.
+  Group_product_delivery_mode: Submission format
+  Group_product_delivery_mode_help: If both formats are enabled, each group can submit a file, a link, or both.
+  Group_product_delivery_required: Submit a file or link in an enabled format.
+  Group_product_delivery_invalid: Select or use a format enabled for this assessment.
+  Group_product_remove_file: Remove the saved file
+  Group_product_external_link: External link
+  group_product_delivery_modes:
+    both: File or link (or both)
+    file: File only
+    link: External link only
+  Copy_teams_from_assessment: Copy teams from another assessment
+  Copy_teams_source: Source assessment
+  Copy_teams: Copy teams
+  Copy_teams_no_sources: No other assessments in this course have teams.
+  Copy_teams_source_empty: The source assessment has no teams.
+  Copy_teams_conflict: A team with the same name already exists or a student is already assigned to a team in this assessment.
+  Copy_teams_success: Teams copied successfully.
+  Group_product_weights: Vote weights
+  Group_product_weights_help: The three percentages must add up to 100%. A weight of 0% excludes that group from the calculation.
+  Group_product_invalid_weights: Percentages must be between 0 and 100, have up to two decimal places, and add up to 100%.
+  Group_product_weighted_score: Weighted score
+  Group_product_weighted_pending: Awaiting votes
+  group_product_weight_roles:
+    student: Students
+    teacher: Teachers
+    external: External reviewers
+  Student_view_preview: Read-only view for %{student}.
+  Student_view_unavailable: This assessment is unavailable to this student.
+  Group_product_no_feedback: The group has not received feedback yet.
+  Preview_feedback: Preview feedback
+  Group_product_feedback_preview_notice: This is how the group will see its feedback. Scores and comments are examples.
+  Group_product_feedback_example: The product explains the topic well. Add an example to clarify the conclusion.
+  Assessment_technical_details: Assessment details
+  Fill_team_assessments: Complete team reviews
+  External_evaluators: Course external reviewers
+  Assign_external_reviewers: Assign external reviewers to groups
+  Product_progress_and_results: Progress and results
+  Product_progress_by_evaluator: Progress by evaluator
+  Product_results_by_group: Results by group
+  Product_progress_by_group: Review progress by group
+  Product_weighted_average: Weighted average
+  Group_product_results: Product assessment results
+  Group_product_preview_notice: Preview with sample data. Controls are disabled.
+  group_product_preview_context:
+    student: Students can submit their group product and review other groups once all groups have submitted.
+    external: External reviewers see the products assigned to them.
+    teacher: Teachers see the groups they can review based on their role in the course.
+  Group_product_preview_own_team: My sample group
+  Group_product_preview_other_team: Sample group
+  Group_product_preview_example: Sample product
+  group_product_preview_roles:
+    student: Student
+    external: External reviewer
+    teacher: Teacher
+  Group_product_missing_criteria: The product assessment needs criteria with configured levels or open-ended responses.
+  Group_product_invalid_answers: Answer every criterion using its configured levels or a valid open-ended response.
+  Evaluation_concluded: Assessment completed
+  Product_review_completed: Reviewed
+  Product_vote_minimum_met: Minimum votes reached
+  Product_review_pending: Not yet reviewed
+  Product_review_waiting_for_delivery: Awaiting submission
+  Evaluate_product: Review product
+  Edit_product_review: Edit product review
+  Product_review_video: Product video
+  Group_product_staff_review: Course staff
+  Group_product_select_score: Select a level
+  Assessment_criterion_order: Order
+  Assessment_criterion_order_for: Order for %{name}
+  Assessment_criteria_catalog_empty: The criteria catalog is empty. Create or import criteria under Administration → Criteria before selecting them.
+  Manage_criteria: Manage criteria
+  Assessment_type: Assessment type
+  Peer_assessment_type: Peer assessment
+  Product_assessment_type: Group product assessment
+  Product_assessment_criteria_locked: Criteria are locked once the first review is submitted.
+  Assessment_criterion_has_responses: This criterion has responses and cannot be removed.
+  Assessment_criteria_invalid: Select valid criteria and enter a whole-number order.
+  Criterion_type: Criterion type
+  Criterion_new: New criterion
+  Criterion_edit: Edit criterion
+  Criterion_id_help: Use up to 50 characters. Start with a letter or number and use hyphens or underscores between words. For example, teamwork.
+  Criterion_invalid_id: Choose a valid ID that is not reserved by the assessment form.
+  Criterion_duplicate_id: A criterion with that ID already exists.
+  Criterion_invalid: Enter a name of up to 255 characters and select a valid criterion type.
+  Criterion_type_in_use: The criterion type cannot be changed because it already has responses.
+  Criterion_in_use: This criterion cannot be deleted because it is used in an assessment.
+  Criterion_confirm_delete: Delete this criterion and all its levels?
+  Back_to_criteria: Back to criteria
+  Criterion_levels: Criterion levels
+  Criterion_levels_empty: This criterion has no levels yet.
+  Criterion_level_new: New level
+  Criterion_level_edit: Edit level
+  Criterion_level_points: Points
+  Criterion_level_invalid: Enter a description and a valid whole-number score.
+  Criterion_level_duplicate_points: This criterion already has a level with that score.
+  Criterion_level_in_use: This score is used in saved responses and cannot be changed or deleted.
+  Criterion_level_confirm_delete: Delete this level?
+  criterion_types:
+    ordered_levels: Scored levels
+    open_ended: Open-ended response
   My_Dashboard: My dashboard
   My_messages: My messages
+  Group_product_saved: The product was saved successfully.
+  Group_product_waiting_for_submissions: Voting opens once every group has submitted its product.
+  Group_product_feedback: View feedback
+  Self_evaluate_group_product: Self-evaluate product
+  Group_product_submitted: Product submitted
+  Group_product_replace_link_with_file: To replace the link with a file, clear the link and select a file.
+  Deliver_group_product: Submit product
+  Back_to_dashboard: Back to dashboard
+  Review_products: Review groups
+  Review_group_products: Review other groups
+  No_other_group_products: There are no other groups to review.
+  Group_product_assessments: Group product assessments
+  Past_assessments: Past assessments
+  No_past_assessments: You have no past assessments yet.
   Dashboard_user: Dashboard user %{user_name}
   Delete: Delete
   Description: Description
@@ -281,6 +406,14 @@ en:
   Role_deleted_name: Role %{role} deleted
   Roles: Roles
   Scales: Scales
+  Save_students: Save
+  Select_student: Select
+  Remove_student: Remove student
+  Confirm_remove_student_from_course: Remove %{student} from the course? This also removes them from their groups in this course and deletes associated drafts.
+  Confirm_remove_student_from_team: Remove %{student} from their group in this assessment? Associated drafts will be deleted.
+  Student_removed_from_course: Student removed from the course.
+  Student_removed_from_team: Student removed from the group.
+  Student_team_has_votes: The group has already received or submitted votes.
   Save: Save
   Search: Search
   Search_delete: Delete
@@ -319,6 +452,7 @@ en:
   User_new: New user
   User_not_exists: No such %{user_id}User ID
   users_admin:
+    invalid_email: The email address for user %{id} is invalid.
     batch_edit: Batch edit
     excel_export: Excel Export
     excel_import: Excel Import
@@ -351,6 +485,7 @@ en:
   Invalid_local_datetime: 'Invalid or ambiguous date during a clock change. Choose another time.'
 
   Open_evaluation: Open information entry
+  Close_evaluation: Close information entry
   Open_feedback: Start feedback
   Close_feedback: Close feedback
   Assessment_schedule_actions: Manage assessment dates

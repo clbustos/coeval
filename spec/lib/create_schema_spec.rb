@@ -20,9 +20,11 @@ RSpec.describe Coeval::CreateSchema do
       :assessments,
       :assessment_responses,
       :assistant_teachers,
+      :group_product_responses,
+      :external_product_responses,
       :schema_info
     )
-    expect(db[:schema_info].get(:version)).to eq(9)
+    expect(db[:schema_info].get(:version)).to eq(13)
     expect(db[:authorizations].where(id:'course_assistant_monitor').count).to eq(1)
   end
 

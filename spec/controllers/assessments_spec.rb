@@ -1,6 +1,7 @@
 # encoding: UTF-8
 
 require_relative '../spec_helper'
+require 'nokogiri'
 
 RSpec.describe 'Assessments controller' do
   it 'saves course wall clocks as instants and shows the course zone' do
@@ -14,6 +15,7 @@ RSpec.describe 'Assessments controller' do
     get "/assessment/#{assessment[:id]}/edit"
     expect(last_response.body).to include('2026-05-04T09:00', 'Asia/Tokyo')
     get '/logout'
+    allow(Time).to receive(:now).and_return(Time.utc(2026, 5, 4, 0, 30))
     login_as(scenario[:student])
     get '/'
     expect(last_response.body).to include('Asia/Tokyo')
@@ -33,6 +35,86 @@ RSpec.describe 'Assessments controller' do
       end_time_feedback: '2026-05-04T11:00',
       criterion: { 'criterion_1' => '1' }
     }.merge(overrides)
+  end
+
+  it 'copies teams and members from another assessment into either type without copying votes' do
+    scenario = create_course_scenario
+    source = scenario[:assessment]
+    source_team = scenario[:team]
+    login_as(scenario[:teacher])
+
+    [false, true].each do |product|
+      target = Assessment.create(course_id: scenario[:course].id, name: "Target #{product}", product_assessment: product)
+      path = "/assessment/#{target.id}/teams/copy"
+      get "/assessment/#{target.id}"
+      page = Nokogiri::HTML(last_response.body)
+      form = page.at_css("#assessment-teams form[action='#{path}']")
+      expect(form.at_css("select option[value='#{source.id}']")).not_to be_nil
+      token = form.at_css('input[name="_csrf"]')['value']
+
+      post path, _csrf: token, source_assessment_id: source.id
+      expect(last_response.status).to eq(303)
+      follow_redirect!
+      expect(Nokogiri::HTML(last_response.body).at_css('#assessment-teams[open]')).not_to be_nil
+      team = target.teams.first
+      expect([team[:name], team[:teacher_id]]).to eq([source_team[:name], source_team[:teacher_id]])
+      expect(team.users.select_map(:id)).to match_array([scenario[:student].id, scenario[:peer].id])
+      expect(StudentAssessment.where(team_id: team.id)).to be_empty
+
+      post path, _csrf: token, source_assessment_id: source.id
+      expect(last_response.status).to eq(303)
+      expect(target.teams.count).to eq(1)
+    end
+  end
+
+  it 'selects and orders criteria when creating an assessment' do
+    scenario = create_course_scenario
+    Criterion.create(id: 'another_criterion', name: 'Another criterion', criterion_type: 'open_ended')
+    course_path = "/course/#{scenario[:course][:id]}"
+    login_as(scenario[:teacher])
+
+    get "#{course_path}/assessment/new"
+    expect(last_response.status).to eq(200)
+    form = Nokogiri::HTML(last_response.body)
+    expect(form.at_css('[data-assessment-criteria] legend').text.strip).to eq('Criteria')
+    expect(form.at_css('[data-assessment-criteria] details')).to be_nil
+    expect(form.css('[data-criterion-order][disabled]').size).to eq(2)
+
+    post "#{course_path}/assessments", name: 'With criteria',
+      replace_criteria: '1', criterion: { 'criterion_1' => '2', 'another_criterion' => '1' }
+
+    expect(last_response).to be_redirect
+    assessment = Assessment[name: 'With criteria']
+    expect(assessment.criteria_hash).to eq('criterion_1' => 2, 'another_criterion' => 1)
+    expect(assessment.criteria_structure.map { |criterion| criterion[:criterion_id] })
+      .to eq(%w[another_criterion criterion_1])
+  end
+
+  it 'can replace unvoted criteria but retains criteria with saved responses' do
+    scenario = create_course_scenario
+    assessment = scenario[:assessment]
+    Criterion.create(id: 'unvoted', name: 'Unvoted', criterion_type: 'open_ended')
+    Criterion.create(id: 'replacement', name: 'Replacement', criterion_type: 'open_ended')
+    AssessmentCriterion.create(assessment_id: assessment.id, criterion_id: 'unvoted', criterion_order: 2)
+    login_as(scenario[:teacher])
+
+    path = "/assessment/#{assessment.id}/edit"
+    get path
+    form = Nokogiri::HTML(last_response.body)
+    locked_row = form.at_css('input[name="criterion[criterion_1]"]').ancestors('tr').first
+    expect(locked_row.at_css('[data-criterion-toggle][checked][disabled]')).not_to be_nil
+    expect(form.at_css('input[name="criterion[unvoted]"]').ancestors('tr').first
+      .at_css('[data-criterion-toggle][checked]:not([disabled])')).not_to be_nil
+
+    post path, assessment_edit_params(replace_criteria: '1', criterion: { 'replacement' => '1' })
+    expect(last_response.status).to eq(200)
+    expect(assessment.criteria_hash).to eq('criterion_1' => 1, 'replacement' => 1)
+    expect(assessment.criteria_structure.map { |criterion| criterion[:criterion_id] })
+      .to eq(%w[criterion_1 replacement])
+
+    post path, assessment_edit_params(criterion: { 'criterion_1' => '', 'replacement' => '' })
+    expect(last_response.status).to eq(200)
+    expect(assessment.criteria_hash).to eq('criterion_1' => 1)
   end
 
   describe 'GET /assessment/:id' do
@@ -62,6 +144,43 @@ RSpec.describe 'Assessments controller' do
       expect(last_response.body).to include("/assessment/#{scenario[:assessment][:id]}/preview")
       expect(last_response.body).to include('Preview survey')
     end
+  end
+
+  it 'previews the peer survey without writes and shows the same open response as the student dashboard' do
+    scenario = create_course_scenario
+    assessment = scenario[:assessment]
+    student = scenario[:student]
+    peer = scenario[:peer]
+    path = "/assessment/#{assessment.id}/student/#{student.id}/preview"
+    Criterion.create(id: 'comment', name: 'Comment', criterion_type: 'open_ended')
+    AssessmentCriterion.create(assessment_id: assessment.id, criterion_id: 'comment', criterion_order: 2)
+    received = StudentAssessment[team_id: scenario[:team].id, student_from: peer.id, student_to: student.id]
+    AssessmentResponse.create(student_assessment_id: received.id, criterion_id: 'comment',
+      response_value: '<', omitted: false)
+    outgoing = StudentAssessment[team_id: scenario[:team].id, student_from: student.id, student_to: peer.id]
+    AssessmentResponse.where(student_assessment_id: outgoing.id).delete
+    outgoing.delete
+
+    login_as(scenario[:teacher])
+    get "#{path}/survey"
+    survey = Nokogiri::HTML(last_response.body)
+    form_link = survey.at_css("a[href$='/to/#{peer.id}?preview=1']")
+    get form_link['href']
+    expect(last_response).to be_ok
+    preview_form = Nokogiri::HTML(last_response.body)
+    expect(preview_form.at_css('textarea[name="comment"][disabled]')).not_to be_nil
+    expect(preview_form.css('fieldset.criterion-options[disabled] input[name="criterion_1"][type="radio"]').map { |radio| radio['value'] })
+      .to eq(%w[5 1])
+    expect(StudentAssessment[outgoing.id]).to be_nil
+    expect(StudentAssessment[team_id: scenario[:team].id, student_from: student.id, student_to: peer.id]).to be_nil
+
+    get "#{path}/feedback"
+    preview = Nokogiri::HTML(last_response.body).at_css('[style*="pre-wrap"]')
+    expect(preview.text).to eq('<')
+
+    login_as(student)
+    get '/'
+    expect(Nokogiri::HTML(last_response.body).at_css('[style*="pre-wrap"]').to_html).to eq(preview.to_html)
   end
 
   describe 'GET /assessment/:id/preview' do

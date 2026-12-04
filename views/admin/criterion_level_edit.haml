@@ -1,0 +1,17 @@
+- criterion_path = admin_criterion_path(@criterion)
+- path = @level.new? ? "#{criterion_path}/levels/new" : "#{criterion_path}/levels/#{@level.points}/edit"
+%h2=title(t(@level.new? ? :Criterion_level_new : :Criterion_level_edit))
+%p&= @criterion.name
+
+- if @error
+  .alert.alert-danger{role: 'alert'}=t(@error)
+
+%form{method: 'post', action: url(path)}
+  .form-group
+    %label{for: 'level-description'}=t(:Description)
+    %textarea#level-description.form-control{name: 'description', rows: 4, required: true}&= @values[:description]
+  .form-group
+    %label{for: 'level-points'}=t(:Criterion_level_points)
+    %input#level-points.form-control{type: 'number', name: 'points', value: @values[:points], required: true, step: 1, min: -2147483648, max: 2147483647}
+  %button.btn.btn-primary{type: 'submit'}=t(:Save)
+  %a.btn.btn-default{href: url("#{criterion_path}/edit")}=t(:Cancel)

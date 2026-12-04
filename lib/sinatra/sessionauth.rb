@@ -116,7 +116,8 @@ module Sinatra
       app.before do
         excluded_path=[/file\/\d+\/download_external/,
                         /forgotten_password/,
-                       /reset_link/
+                       /reset_link/,
+                       %r{\A/external-evaluator/invitation/[0-9a-f]{64}\z}
         ]
         external_path_match= excluded_path.any? { |regex| request.path_info =~ regex }
         #$log.info(request.path_info=~external_path)
@@ -135,7 +136,8 @@ module Sinatra
         if authorize(params['user'].strip, params['password'].strip)
           add_message ::I18n.t(:Successful_authentification)
           #log.info( ::I18n::t("sinatra_auth.sucessful_auth_for_user", user:params['user']))
-          redirect(url("/"))
+          return_path = session.delete('return_to_external_invitation')
+          redirect(url(return_path || "/"))
         else
           add_message ::I18n::t("sinatra_auth.error_on_auth"), :error
           redirect(url("/login"))

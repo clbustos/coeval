@@ -58,7 +58,7 @@ module Coeval
                     student_to:#{@student_to[:name]}  #{extra_info}")
     end
 
-    def valid?
+    def valid?(persist: true)
       unless @assessment.are_student_from_same_team?(@student_from, @student_to)
         log_error(:users_not_same_team, :error)
         return false
@@ -66,22 +66,29 @@ module Coeval
 
       @team_id = Team.team_id_of_student_assessment(@student_from_id, @assessment_id)
       # Retrieve information for the evaluation
-      @student_assessment = StudentAssessment.find_or_create(team_id: @team_id,
-                                                             student_from: @student_from_id,
-                                                             student_to: @student_to_id)
+      pair = { team_id: @team_id, student_from: @student_from_id, student_to: @student_to_id }
+      @student_assessment = if persist
+                              StudentAssessment.find_or_create(pair)
+                            else
+                              StudentAssessment.first(pair) || StudentAssessment.new(pair)
+                            end
       @structure = @assessment.criteria_structure
-      @criteria_h = Criterion.where(:id=>AssessmentCriterion.where(assessment_id:@assessment_id).map {
-        |v|v[:criterion_id]}).to_hash(:id)
+      @criteria_h = assigned_criteria
       #$log.info(@criteria_h)
 
-      @student_criteria = AssessmentResponse.where(student_assessment_id: @student_assessment[:id]).to_hash(:criterion_id,
-                                                                                                            :response_value)
+      @student_criteria = if @student_assessment.new?
+                            {}
+                          else
+                            AssessmentResponse.where(student_assessment_id: @student_assessment.id).to_hash(:criterion_id, :response_value)
+                          end
       #$log.info(@student_criteria)
       return true
     end
     def update_assessment(newdata)
       correct=true
       $db.transaction do
+        @assessment.lock!
+        @criteria_h = assigned_criteria
         @criteria_h.each_pair do |criterion,c_data|
           if not newdata[criterion].nil? and newdata[criterion].strip!=""
             dd=newdata[criterion].strip
@@ -122,6 +129,12 @@ module Coeval
 
       end
 
+    end
+    private
+
+    def assigned_criteria
+      assigned_ids = AssessmentCriterion.where(assessment_id: @assessment_id).select(:criterion_id)
+      Criterion.where(id: assigned_ids).to_hash(:id)
     end
   end
 end

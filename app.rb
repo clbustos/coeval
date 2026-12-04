@@ -173,4 +173,15 @@ get '/' do
   #end
 end
 
+get '/assessments/past' do
+  user = User[session['user_id']] if session['user']
+  halt 403 unless user
+
+  dashboard = UserDashboardInfo.new(user)
+  halt 403 unless dashboard.student_dashboard?
+
+  @past_assessments = dashboard.past_assessments
+  haml :'assessments/past', escape_html: false
+end
+
 Sinatra::Application.run! if __FILE__ == $PROGRAM_NAME

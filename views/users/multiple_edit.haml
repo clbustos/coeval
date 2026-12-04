@@ -13,6 +13,7 @@
       %th=t(:Id)
       %th=t(:User_name)
       %th=t(:Login)
+      %th=t(:Email)
       %th=t(:Active)
       %th=t(:Role)
     %tbody
@@ -24,6 +25,8 @@
             %input.form-control{type: 'textbox', name:"user[#{pid}][name]", value:per[:name].force_encoding("UTF-8")}
           %td
             %input.form-control{type: 'textbox', name:"user[#{pid}][login]", value:per[:login]}
+          %td
+            %input.form-control{type: 'email', name: "user[#{pid}][email]", value: per[:email], maxlength: 255, aria: {label: t(:Email)}}
           %td
             %select.form-control{name:"user[#{pid}][active]"}
               %option{:value=>1, :selected=>per[:active]}=t("Yes")

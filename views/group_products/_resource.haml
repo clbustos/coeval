@@ -1,0 +1,19 @@
+%p
+  - if product[:preview]
+    %strong=t(:Group_product_preview_example)
+    %br
+    %a{href: url('/examples/producto-de-ejemplo.txt'), download: true} producto-de-ejemplo.txt
+    %br
+    %a{href: product[:external_url], target: '_blank', rel: 'noopener noreferrer'}&=product[:external_url]
+  - else
+    - if product[:filename]
+      %a{href: url("#{base}/#{product[:team_id]}/file"), target: '_blank', rel: 'noopener noreferrer'}&= product[:filename]
+    - if product[:filename] && product[:external_url]
+      %br
+    - if product[:external_url]
+      - label = (defined?(show_url) && show_url) ? product[:external_url] : t(:Group_product_external_link)
+      %a{href: product[:external_url], target: '_blank', rel: 'noopener noreferrer', style: 'overflow-wrap: anywhere'}&=label
+- if defined?(embed_video) && embed_video && (video_id = Coeval::GroupProducts.youtube_video_id(product[:external_url]))
+  .product-video
+    .embed-responsive.embed-responsive-16by9
+      %iframe.embed-responsive-item{src: "https://www.youtube-nocookie.com/embed/#{video_id}", title: t(:Product_review_video), allowfullscreen: true, loading: 'lazy', referrerpolicy: 'strict-origin-when-cross-origin'}

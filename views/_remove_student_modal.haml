@@ -1,0 +1,14 @@
+.modal.fade#remove-student-modal{tabindex: '-1', role: 'dialog', aria: {labelledby: 'remove-student-title'}}
+  .modal-dialog{role: 'document'}
+    .modal-content
+      .modal-header
+        %h4.modal-title#remove-student-title=t(:Remove_student)
+      %form{method: 'post'}
+        .modal-body
+          %p{data: {remove_student_message: true}}
+          %input{type: 'hidden', name: '_csrf', value: group_product_token}
+          %input{type: 'hidden', name: 'return_to'}
+        .modal-footer
+          %button.btn.btn-default{type: 'button', data: {dismiss: 'modal'}}=t(:Cancel)
+          %button.btn.btn-danger{type: 'submit', disabled: true}=t(:Remove_student)
+%script{src: url('/js/remove_student.js'), defer: true}

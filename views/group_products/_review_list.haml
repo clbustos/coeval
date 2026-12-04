@@ -1,0 +1,27 @@
+%h3=t(:Teams)
+- if teams.empty?
+  %p=t(:No_teams)
+- else
+  - if (teams.keys - reviewed_ids).empty?
+    != partial(:evaluation_concluded)
+  %table.table{class: 'product-review-list', id: table_id}
+    %thead
+      %tr
+        %th{scope: 'col'}=t(:Team)
+        %th{scope: 'col'}=t(:Status)
+        %th{scope: 'col'}=t(:Actions)
+    %tbody
+      - teams.each do |team_id, team|
+        - reviewed = reviewed_ids.include?(team_id)
+        - delivered = delivered_ids.include?(team_id)
+        - minimum_met = minimum_met_ids.include?(team_id)
+        - label = reviewed ? :Edit_product_review : (self_ids.include?(team_id) ? :Self_evaluate_group_product : :Evaluate_product)
+        - button_class = reviewed ? 'btn-success' : (minimum_met ? 'btn-default' : 'btn-warning')
+        %tr
+          %th{scope: 'row'}&=team[:name]
+          %td{class: ('text-success' if minimum_met)}=t(minimum_met ? :Product_vote_minimum_met : (reviewed ? :Product_review_completed : :Product_review_pending))
+          %td
+            - if review_open && delivered && !waiting_ids.include?(team_id)
+              %a.btn.btn-sm{class: button_class, href: url("#{base}/#{team_id}/review#{'?from=dashboard' if from_dashboard}")}=t(label)
+            - else
+              %button.btn.btn-sm{type: 'button', class: button_class, disabled: true}=t(delivered ? label : :Product_review_waiting_for_delivery)

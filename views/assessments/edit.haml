@@ -19,6 +19,10 @@
         %label.control-label.col-sm-2=t(:Name)
         %input.col-sm-10{type:'textbox', name:'name', value: @assessment[:name], style:'width:50%'}
       .form-group
+        %label.control-label.col-sm-2{for: 'assessment_type'}=t(:Assessment_type)
+        .col-sm-10
+          %input.form-control{id: 'assessment_type', type: 'text', value: t(@assessment[:product_assessment] ? :Product_assessment_type : :Peer_assessment_type), disabled: true}
+      .form-group
         %label.control-label.col-sm-2=t(:Description)
         %input.col-sm-10{type:'textbox', name:'description', value: @assessment[:description], style:'width:80%'}
       .form-group
@@ -37,13 +41,13 @@
         .form-group
           =partial(:datetime_input, :locals=>{field: field, assessment:@assessment})
 
-    .panel-heading
-      %h4=t(:Criteria)
+    - if @assessment[:product_assessment]
+      .panel-body
+        != partial('group_products/weights', locals: {assessment: @assessment})
+        != partial('group_products/delivery_mode', locals: {assessment: @assessment})
     .panel-body
-      - Criterion.each do |criterion|
-        .form-group
-          %input.col-sm-2{type:'textbox', name:"criterion[#{criterion[:id]}]", value: @criteria_hash[criterion[:id]], width:2}
-          %label.col-sm-4=criterion[:name]
+      != partial(:assessment_criteria_picker, locals: {assessment: @assessment, lock_responses: true})
+    .panel-body
       .form-group
         .col-sm-10
           %input.btn.btn-default{type:"submit", name:"save", value:t(:Save)}

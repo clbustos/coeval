@@ -671,3 +671,21 @@ div.lista-etapas {
     -webkit-border-radius: 6px;
   }
 }
+
+@media (min-width: 992px) {
+  .product-video {
+    width: 50vw;
+    max-width: 100%;
+  }
+}
+
+.criterion-title {
+  border: 0;
+  margin-bottom: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.criterion-options:has(input[type="radio"]:checked) > .criterion-title {
+  color: #23733b;
+}

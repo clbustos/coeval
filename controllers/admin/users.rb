@@ -6,6 +6,8 @@
 # See LICENSE file for more information
 
 
+require 'uri'
+
 # @!group users
 
 # Get list of users
@@ -267,6 +269,7 @@ post '/admin/users/delete' do
 end
 
 post '/admin/users/update_edit' do
+  halt_unless_auth('user_admin')
   user_info=params['user']
   if !user_info
     add_message(::I18n.t("users_admin.no_valid_user_selected"), :error)
@@ -275,22 +278,23 @@ post '/admin/users/update_edit' do
     result=Result.new
     user_info.each do |user_id, user_info|
       begin
+        email = user_info[:email].to_s.strip
         if user_info[:name].strip==""
           result.error(::I18n.t("users_admin.user_should_have_a_name", id: user_id))
         elsif user_info[:login].strip==""
           result.error(::I18n.t("users_admin.user_should_have_a_login", id: user_id))
+        elsif !email.empty? && (email.length > 255 || !URI::MailTo::EMAIL_REGEXP.match?(email))
+          result.error(t('users_admin.invalid_email', id: user_id))
         else
-          $db.transaction do
-            User[user_id].update(name:user_info[:name],
-                                 login:user_info[:login],
-                                 active: user_info[:active].to_i==1,
-                                 role_id: user_info[:role_id],
-                                 language: user_info[:language])
-            result.success(::I18n.t("users_admin.update_was_successful", id: user_id))
-            end
+          values = {name: user_info[:name], login: user_info[:login],
+                    active: user_info[:active].to_i == 1, role_id: user_info[:role_id],
+                    language: user_info[:language]}
+          values[:email] = email.empty? ? nil : email if user_info.key?('email')
+          User[user_id].update(values)
+          result.success(t('users_admin.update_was_successful', id: user_id))
         end
 
-        rescue Exception => e
+        rescue StandardError => e
           result.error(::I18n.t("users_admin.update_failed", id: user_id, message:e.message))
         end
     end

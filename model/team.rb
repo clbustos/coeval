@@ -94,6 +94,30 @@ WHERE st.team_id=? GROUP BY st.student_id",self[:id]].to_hash(:student_id)
   def assessment_name
     self.assessment[:name]
   end
+  def copy_to_assessment(assessment_id, name: self[:name])
+    copy = Team.create(name: name, assessment_id: assessment_id, teacher_id: self[:teacher_id])
+    membership = StudentTeam.where(team_id: id).select(:student_id, Sequel.as(copy.id, :team_id))
+    StudentTeam.dataset.insert([:student_id, :team_id], membership)
+    copy
+  end
+
+  def self.ids_with_votes(team_ids)
+    product_reviews = db[:group_product_reviews]
+    received = product_reviews.where(team_id: team_ids).distinct.select_map(:team_id)
+    sent = product_reviews.where(source_team_id: team_ids).distinct.select_map(:source_team_id)
+    peer = StudentAssessment.where(team_id: team_ids, complete: true).distinct.select_map(:team_id)
+    received | sent | peer
+  end
+
+  # The caller holds the locks for the assessments that own these teams.
+  def self.remove_student_from_teams(student_id, team_ids)
+    drafts = StudentAssessment.where(team_id: team_ids, complete: false)
+                              .where(Sequel.|({student_from: student_id}, {student_to: student_id}))
+    AssessmentResponse.where(student_assessment_id: drafts.select(:id)).delete
+    drafts.delete
+    StudentTeam.where(team_id: team_ids, student_id: student_id).delete
+  end
+
   # Retrieve the team ID for a specific student (user) and assessment combination.
   #
   # @param user_id [Integer] ID of the student.

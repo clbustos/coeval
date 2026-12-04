@@ -1,0 +1,9 @@
+%fieldset
+  %legend=t(:Group_product_weights)
+  %p.help-block=t(:Group_product_weights_help)
+  - weights = Coeval::GroupProducts.weights(assessment)
+  - weights.each do |role, weight|
+    - field_id = "product-weight-#{role}"
+    .form-group
+      %label{for: field_id}=t("group_product_weight_roles.#{role}")
+      %input.form-control{id: field_id, type: 'number', name: "product_weights[#{role}]", min: 0, max: 100, step: '0.01', value: weight.to_f, required: true}

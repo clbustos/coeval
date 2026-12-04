@@ -15,7 +15,7 @@
   %thead
     %th=t(:Student)
     - @crp.criteria.each do |criterion|
-      %th="#{criterion[:assessment_name]} - #{criterion[:criterion_name]}"
+      %th&="#{criterion[:assessment_name]} - #{criterion[:criterion_name]}"
     %th=t(:Total)
   %tbody
     -@crp.pivot.each_pair do |student_id, student_data|

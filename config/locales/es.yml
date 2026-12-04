@@ -202,8 +202,133 @@ es:
   Change_password: Cambiar password
   Change_password_for_user: Cambiar password de usuario %{user_name}
   Criteria: Criterios
+  Criteria_export: Exportar Excel
+  Criteria_import: Importar Excel
+  Criteria_import_file: Archivo de rúbrica (.xlsx)
+  Criteria_import_help: Usa las columnas criterio_id, points y description. criterio_nombre y criterion_type son opcionales. Se actualizan los criterios y niveles que coinciden con el archivo.
+  Criteria_import_row: Fila %{row}.
+  Criteria_import_choose_file: Selecciona un archivo Excel (.xlsx).
+  Criteria_import_invalid_file: No se pudo leer el archivo como Excel (.xlsx).
+  Criteria_import_headers: El Excel debe contener las columnas criterio_id, points y description, sin encabezados duplicados.
+  Criteria_import_conflicting_metadata: El mismo criterio tiene nombres o tipos diferentes en el archivo.
+  Criteria_import_invalid_level: El nivel debe tener un puntaje entero válido y una descripción que no supere el tamaño permitido.
+  Criteria_import_duplicate: Hay registros duplicados. Revisa los identificadores y puntajes del archivo.
+  Criteria_import_success: Importación completada. Criterios procesados %{criteria}, niveles procesados %{levels}.
+  Group_product_delivery_mode: Formato de entrega
+  Group_product_delivery_mode_help: Si habilitas ambos formatos, cada grupo puede entregar un archivo, un enlace o los dos.
+  Group_product_delivery_required: Entrega un archivo o un enlace en uno de los formatos habilitados.
+  Group_product_delivery_invalid: Selecciona o usa un formato habilitado para esta evaluación.
+  Group_product_remove_file: Quitar el archivo guardado
+  Group_product_external_link: Enlace externo
+  group_product_delivery_modes:
+    both: Archivo o enlace (o ambos)
+    file: Solo archivo
+    link: Solo enlace externo
+  Copy_teams_from_assessment: Copiar equipos de otra evaluación
+  Copy_teams_source: Evaluación de origen
+  Copy_teams: Copiar equipos
+  Copy_teams_no_sources: No hay otras evaluaciones con equipos en este curso.
+  Copy_teams_source_empty: La evaluación de origen no tiene equipos.
+  Copy_teams_conflict: Ya existe un equipo con el mismo nombre o algún estudiante ya tiene equipo en esta evaluación.
+  Copy_teams_success: Equipos copiados correctamente.
+  Group_product_weights: Ponderación de votos
+  Group_product_weights_help: Los tres porcentajes deben sumar 100 %. Un porcentaje de 0 % deja ese grupo fuera del cálculo.
+  Group_product_invalid_weights: Los porcentajes deben estar entre 0 y 100, tener hasta dos decimales y sumar 100 %.
+  Group_product_weighted_score: Puntaje ponderado
+  Group_product_weighted_pending: Pendiente de votos
+  group_product_weight_roles:
+    student: Estudiantes
+    teacher: Profesores
+    external: Revisores externos
+  Student_view_preview: Vista de %{student} en modo de solo lectura.
+  Student_view_unavailable: La evaluación no está disponible para este estudiante.
+  Group_product_no_feedback: El grupo todavía no ha recibido retroalimentación.
+  Preview_feedback: Previsualizar retroalimentación
+  Group_product_feedback_preview_notice: Así verá el grupo la retroalimentación. Los puntajes y comentarios son de ejemplo.
+  Group_product_feedback_example: El producto explica bien el tema. Agreguen un ejemplo para aclarar la conclusión.
+  Assessment_technical_details: Ficha técnica
+  Fill_team_assessments: Llenar evaluación de equipos
+  External_evaluators: Evaluadores externos del curso
+  Assign_external_reviewers: Asignación de evaluadores externos a grupos
+  Product_progress_and_results: Avance y resultados
+  Product_progress_by_evaluator: Avance por evaluador
+  Product_results_by_group: Resultados por grupo
+  Product_progress_by_group: Avance por grupo
+  Product_weighted_average: Promedio ponderado
+  Group_product_results: Resultados de la evaluación de productos
+  Group_product_preview_notice: Vista previa con datos de ejemplo. Los controles están deshabilitados.
+  group_product_preview_context:
+    student: El estudiante puede entregar el producto de su grupo y revisar otros productos cuando todos los grupos hayan entregado.
+    external: El revisor externo ve los productos que tiene asignados.
+    teacher: El docente ve los grupos que puede evaluar según su función en el curso.
+  Group_product_preview_own_team: Mi grupo de ejemplo
+  Group_product_preview_other_team: Grupo de ejemplo
+  Group_product_preview_example: Producto de ejemplo
+  group_product_preview_roles:
+    student: Estudiante
+    external: Revisor externo
+    teacher: Docente
+  Group_product_missing_criteria: La evaluación de producto necesita criterios configurados con niveles o respuestas abiertas.
+  Group_product_invalid_answers: Responde todos los criterios usando los niveles definidos o una respuesta abierta válida.
+  Evaluation_concluded: Evaluación concluida
+  Product_review_completed: Evaluado
+  Product_vote_minimum_met: Mínimo de votos logrado
+  Product_review_pending: Por evaluar
+  Product_review_waiting_for_delivery: Pendiente de entrega
+  Evaluate_product: Evaluar producto
+  Edit_product_review: Editar evaluación del producto
+  Product_review_video: Video del producto
+  Group_product_staff_review: Profesor del curso
+  Group_product_select_score: Selecciona un nivel
+  Assessment_criterion_order: Orden
+  Assessment_criterion_order_for: Orden de %{name}
+  Assessment_criteria_catalog_empty: El catálogo de criterios está vacío. Para seleccionar criterios, primero hay que crearlos o importarlos desde Administración → Criterios.
+  Manage_criteria: Administrar criterios
+  Assessment_type: Tipo de evaluación
+  Peer_assessment_type: Coevaluación entre pares
+  Product_assessment_type: Evaluación de producto grupal
+  Product_assessment_criteria_locked: Los criterios quedan bloqueados desde el primer voto.
+  Assessment_criterion_has_responses: Tiene respuestas y no se puede quitar.
+  Assessment_criteria_invalid: Selecciona criterios válidos e indica su orden como número entero.
+  Criterion_type: Tipo de criterio
+  Criterion_new: Nuevo criterio
+  Criterion_edit: Editar criterio
+  Criterion_id_help: Usa hasta 50 caracteres. Empieza con una letra o un número y usa guiones o guiones bajos para separar palabras. Por ejemplo, trabajo_en_equipo.
+  Criterion_invalid_id: Elige un ID válido que no esté reservado por el formulario de evaluación.
+  Criterion_duplicate_id: Ya existe un criterio con ese ID.
+  Criterion_invalid: Ingresa un nombre de hasta 255 caracteres y selecciona un tipo de criterio válido.
+  Criterion_type_in_use: El tipo de criterio no se puede cambiar porque ya tiene respuestas.
+  Criterion_in_use: El criterio no se puede eliminar porque se usa en una evaluación.
+  Criterion_confirm_delete: ¿Eliminar este criterio y todos sus niveles?
+  Back_to_criteria: Volver a criterios
+  Criterion_levels: Niveles del criterio
+  Criterion_levels_empty: Este criterio aún no tiene niveles.
+  Criterion_level_new: Nuevo nivel
+  Criterion_level_edit: Editar nivel
+  Criterion_level_points: Puntos
+  Criterion_level_invalid: Ingresa una descripción y un puntaje entero válido.
+  Criterion_level_duplicate_points: Ya existe un nivel con ese puntaje para este criterio.
+  Criterion_level_in_use: Este puntaje figura en respuestas guardadas y no se puede cambiar ni eliminar.
+  Criterion_level_confirm_delete: ¿Eliminar este nivel?
+  criterion_types:
+    ordered_levels: Niveles con puntaje
+    open_ended: Respuesta abierta
   My_Dashboard: Mi Tablero
   My_messages: Mis mensajes
+  Group_product_saved: El producto se guardó correctamente.
+  Group_product_waiting_for_submissions: La votación se habilitará cuando todos los grupos hayan entregado su producto.
+  Group_product_feedback: Ver retroalimentación
+  Self_evaluate_group_product: Autoevaluar el producto
+  Group_product_submitted: Producto entregado
+  Group_product_replace_link_with_file: Para reemplazar el enlace por un archivo, borra el enlace y selecciona el archivo.
+  Deliver_group_product: Entregar producto
+  Back_to_dashboard: Volver al panel principal
+  Review_products: Evaluar grupos
+  Review_group_products: Evaluar a otros grupos
+  No_other_group_products: No hay otros grupos por evaluar.
+  Group_product_assessments: Evaluaciones de productos grupales
+  Past_assessments: Evaluaciones pasadas
+  No_past_assessments: Todavía no tienes evaluaciones pasadas.
   Dashboard_user: Tablero usuario %{user_name}
   Delete: Eliminar
   Description: Descripción
@@ -285,6 +410,14 @@ es:
   Role_delete: Eliminar rol
   Role_deleted_name: Rol %{role} eliminado
   Roles: Roles
+  Save_students: Grabar
+  Select_student: Seleccionar
+  Remove_student: Quitar estudiante
+  Confirm_remove_student_from_course: ¿Quitar a %{student} del curso? También se lo quitará de sus grupos de este curso y se borrarán los borradores de esas evaluaciones.
+  Confirm_remove_student_from_team: ¿Quitar a %{student} de su grupo en esta evaluación? Se borrarán los borradores asociados.
+  Student_removed_from_course: Estudiante retirado del curso.
+  Student_removed_from_team: Estudiante retirado del grupo.
+  Student_team_has_votes: El grupo ya recibió o entregó votos.
   Save: Guardar
   Scales: Escalas
   Search: Búsqueda
@@ -322,6 +455,7 @@ es:
   Total: Total
   Update: Actualizar
   users_admin:
+    invalid_email: El correo del usuario %{id} no es válido.
     batch_edit: Edición Masiva
     excel_export: Exportación Excel
     excel_import: Importación Excel
@@ -357,6 +491,7 @@ es:
   Invalid_local_datetime: 'Fecha inválida o ambigua por un cambio de horario. Selecciona otra hora.'
 
   Open_evaluation: Activar ingreso de información
+  Close_evaluation: Cerrar ingreso de información
   Open_feedback: Iniciar feedback
   Close_feedback: Cerrar feedback
   Assessment_schedule_actions: Gestionar fechas de la coevaluación

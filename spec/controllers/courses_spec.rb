@@ -1,6 +1,7 @@
 # encoding: UTF-8
 
 require_relative '../spec_helper'
+require 'nokogiri'
 
 RSpec.describe 'Courses controller' do
   describe 'GET /courses' do
@@ -66,6 +67,32 @@ RSpec.describe 'Courses controller' do
     end
   end
 
+  it 'shows the assessment type in the course lists and disables it in the edit form' do
+    scenario = create_course_scenario
+    course = scenario[:course]
+    peer = scenario[:assessment]
+    product = Assessment.create(course_id: course.id, name: 'Product', product_assessment: true)
+    login_as(scenario[:teacher])
+
+    ["/course/#{course.id}", "/course/#{course.id}/assessments"].each do |path|
+      get path
+      expect(last_response).to be_ok
+      page = Nokogiri::HTML(last_response.body)
+      { peer => 'Peer assessment', product => 'Group product assessment' }.each do |assessment, type|
+        link = page.at_css("a[href='/assessment/#{assessment.id}']")
+        row = link.ancestors('li, tr').first
+        expect(row.text).to include(type)
+      end
+    end
+
+    { peer => 'Peer assessment', product => 'Group product assessment' }.each do |assessment, type|
+      get "/assessment/#{assessment.id}/edit"
+      expect(last_response).to be_ok
+      input = Nokogiri::HTML(last_response.body).at_css('#assessment_type[disabled]')
+      expect(input['value']).to eq(type)
+    end
+  end
+
   describe 'student assignment' do
     it 'searches students by name from the course page' do
       scenario = create_course_scenario
@@ -87,6 +114,65 @@ RSpec.describe 'Courses controller' do
 
       expect(last_response).to be_redirect
       expect(StudentCourse[course_id: scenario[:course][:id], student_id: available_student[:id]]).not_to be_nil
+    end
+
+    it 'adds several selected students with one Grabar button and shows locked members' do
+      scenario = create_course_scenario
+      course = scenario[:course]
+      teacher = scenario[:teacher]
+      teacher.update(language: 'es')
+      available = %w[first second].map do |name|
+        create_user(login: name, role_id: 'student', name: "Student #{name}")
+      end
+      login_as(teacher)
+      path = "/course/#{course.id}/student_courses"
+
+      get "/course/#{course.id}", student_search: 'Student'
+      expect(last_response).to be_ok
+      form = Nokogiri::HTML(last_response.body).at_css("form[action='#{path}']")
+      expect(form.css('button[type="submit"]').map(&:text)).to eq(['Grabar'])
+      expect(form.element_children.last.name).to eq('button')
+      expect(form.css('input[type="checkbox"][checked][disabled]').map { |input| input['value'].to_i })
+        .to match_array([scenario[:student].id, scenario[:peer].id])
+      expect(form.css('input[type="checkbox"]:not([disabled])').map { |input| input['value'].to_i })
+        .to match_array(available.map(&:id))
+
+      post path, student_ids: available.map(&:id)
+      expect(last_response).to be_redirect
+      expect(course.students.select_map(:id))
+        .to match_array(available.map(&:id) + [scenario[:student].id, scenario[:peer].id])
+    end
+
+    it 'rechecks votes before removing a student from a course and its groups' do
+      scenario = create_course_scenario
+      course = scenario[:course]
+      student = scenario[:student]
+      team = scenario[:team]
+      drafts = StudentAssessment.where(team_id: team.id)
+      drafts.update(complete: false, sent: nil)
+      login_as(scenario[:teacher])
+
+      path = "/course/#{course.id}/student_courses/#{student.id}/remove"
+      get "/course/#{course.id}"
+      page = Nokogiri::HTML(last_response.body)
+      expect(page.at_css("button[data-remove-student-action='#{path}']")).not_to be_nil
+      token = page.at_css('#remove-student-modal input[name="_csrf"]')['value']
+
+      submitted = drafts.first(student_from: student.id)
+      submitted.update(complete: true, sent: Time.now)
+      post path, _csrf: token
+      expect(last_response.status).to eq(409)
+      expect(StudentCourse[course_id: course.id, student_id: student.id]).not_to be_nil
+      expect(StudentTeam[team_id: team.id, student_id: student.id]).not_to be_nil
+      get "/course/#{course.id}"
+      expect(Nokogiri::HTML(last_response.body).at_css("button[data-remove-student-action='#{path}']")).to be_nil
+
+      submitted.update(complete: false, sent: nil)
+      post path, _csrf: token
+      expect(last_response.status).to eq(303)
+      expect(StudentCourse[course_id: course.id, student_id: student.id]).to be_nil
+      expect(StudentTeam[team_id: team.id, student_id: student.id]).to be_nil
+      expect(User[student.id]).not_to be_nil
     end
 
     it 'lists teams by assessment with their teacher and members' do

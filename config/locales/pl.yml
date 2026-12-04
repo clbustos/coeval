@@ -85,8 +85,133 @@ pl:
   Change_password: Zmień hasło
   Change_password_for_user: Zmień hasło użytkownika %{user_name}
   Criteria: Kryteria
+  Criteria_export: Eksportuj do Excela
+  Criteria_import: Importuj z Excela
+  Criteria_import_file: Plik rubryki (.xlsx)
+  Criteria_import_help: Użyj kolumn criterio_id, points i description. Kolumny criterio_nombre i criterion_type są opcjonalne. Pasujące kryteria i poziomy zostaną zaktualizowane.
+  Criteria_import_row: Wiersz %{row}.
+  Criteria_import_choose_file: Wybierz plik Excel (.xlsx).
+  Criteria_import_invalid_file: Nie udało się odczytać pliku Excel (.xlsx).
+  Criteria_import_headers: Skoroszyt musi zawierać kolumny criterio_id, points i description bez powtórzonych nagłówków.
+  Criteria_import_conflicting_metadata: To samo kryterium ma w pliku różne nazwy lub typy.
+  Criteria_import_invalid_level: Poziom wymaga prawidłowej całkowitej liczby punktów i opisu o dozwolonej długości.
+  Criteria_import_duplicate: Znaleziono powtórzone rekordy. Sprawdź identyfikatory i punktację w pliku.
+  Criteria_import_success: Import zakończony. Przetworzone kryteria %{criteria}, przetworzone poziomy %{levels}.
+  Group_product_delivery_mode: Format oddania pracy
+  Group_product_delivery_mode_help: Jeśli oba formaty są dostępne, grupa może przesłać plik, link lub oba.
+  Group_product_delivery_required: Prześlij plik lub link w dostępnym formacie.
+  Group_product_delivery_invalid: Wybierz lub użyj formatu dostępnego dla tej oceny.
+  Group_product_remove_file: Usuń zapisany plik
+  Group_product_external_link: Link zewnętrzny
+  group_product_delivery_modes:
+    both: Plik lub link (lub oba)
+    file: Tylko plik
+    link: Tylko link zewnętrzny
+  Copy_teams_from_assessment: Skopiuj grupy z innej oceny
+  Copy_teams_source: Ocena źródłowa
+  Copy_teams: Skopiuj grupy
+  Copy_teams_no_sources: Żadna inna ocena w tym kursie nie ma grup.
+  Copy_teams_source_empty: Ocena źródłowa nie ma grup.
+  Copy_teams_conflict: Grupa o tej nazwie już istnieje lub uczeń jest już przypisany do grupy w tej ocenie.
+  Copy_teams_success: Grupy zostały skopiowane.
+  Group_product_weights: Wagi głosów
+  Group_product_weights_help: Trzy wartości procentowe muszą sumować się do 100%. Waga 0% wyłącza grupę z obliczeń.
+  Group_product_invalid_weights: Wagi muszą wynosić od 0 do 100, mieć najwyżej dwa miejsca po przecinku i sumować się do 100%.
+  Group_product_weighted_score: Wynik ważony
+  Group_product_weighted_pending: Oczekiwanie na głosy
+  group_product_weight_roles:
+    student: Studenci
+    teacher: Prowadzący
+    external: Recenzenci zewnętrzni
+  Student_view_preview: Widok ucznia %{student} tylko do odczytu.
+  Student_view_unavailable: Ta ocena jest niedostępna dla tego ucznia.
+  Group_product_no_feedback: Grupa nie otrzymała jeszcze informacji zwrotnej.
+  Preview_feedback: Podgląd informacji zwrotnej
+  Group_product_feedback_preview_notice: Tak grupa zobaczy informację zwrotną. Punkty i komentarze są przykładowe.
+  Group_product_feedback_example: Praca jasno przedstawia temat. Dodajcie przykład, aby wyjaśnić wniosek.
+  Assessment_technical_details: Szczegóły oceny
+  Fill_team_assessments: Oceń grupy
+  External_evaluators: Recenzenci zewnętrzni kursu
+  Assign_external_reviewers: Przypisz recenzentów zewnętrznych do grup
+  Product_progress_and_results: Postęp i wyniki
+  Product_progress_by_evaluator: Postęp według oceniającego
+  Product_results_by_group: Wyniki według grup
+  Product_progress_by_group: Postęp oceniania według grup
+  Product_weighted_average: Średnia ważona
+  Group_product_results: Wyniki oceny produktu
+  Group_product_preview_notice: Podgląd z danymi przykładowymi. Pola są wyłączone.
+  group_product_preview_context:
+    student: Student może przesłać pracę swojej grupy i ocenić prace innych grup, gdy wszystkie grupy je prześlą.
+    external: Recenzent zewnętrzny widzi przypisane mu prace.
+    teacher: Prowadzący widzi grupy, które może oceniać zgodnie ze swoją rolą w kursie.
+  Group_product_preview_own_team: Moja przykładowa grupa
+  Group_product_preview_other_team: Przykładowa grupa
+  Group_product_preview_example: Przykładowa praca
+  group_product_preview_roles:
+    student: Student
+    external: Recenzent zewnętrzny
+    teacher: Prowadzący
+  Group_product_missing_criteria: Ocena produktu wymaga kryteriów ze skonfigurowanymi poziomami lub odpowiedziami otwartymi.
+  Group_product_invalid_answers: Odpowiedz na każde kryterium, wybierając poziom lub wpisując poprawną odpowiedź otwartą.
+  Evaluation_concluded: Ocena zakończona
+  Product_review_completed: Oceniono
+  Product_vote_minimum_met: Osiągnięto minimum głosów
+  Product_review_pending: Oczekuje na ocenę
+  Product_review_waiting_for_delivery: Oczekuje na oddanie
+  Evaluate_product: Oceń produkt
+  Edit_product_review: Edytuj ocenę produktu
+  Product_review_video: Film produktu
+  Group_product_staff_review: Prowadzący kurs
+  Group_product_select_score: Wybierz poziom
+  Assessment_criterion_order: Kolejność
+  Assessment_criterion_order_for: Kolejność kryterium %{name}
+  Assessment_criteria_catalog_empty: Katalog kryteriów jest pusty. Przed wyborem kryteriów dodaj je lub zaimportuj w sekcji Administracja → Kryteria.
+  Manage_criteria: Zarządzaj kryteriami
+  Assessment_type: Typ oceny
+  Peer_assessment_type: Ocena koleżeńska
+  Product_assessment_type: Ocena produktu grupowego
+  Product_assessment_criteria_locked: Kryteria są zablokowane po przesłaniu pierwszej oceny.
+  Assessment_criterion_has_responses: To kryterium ma odpowiedzi i nie można go usunąć.
+  Assessment_criteria_invalid: Wybierz prawidłowe kryteria i podaj kolejność jako liczbę całkowitą.
+  Criterion_type: Typ kryterium
+  Criterion_new: Nowe kryterium
+  Criterion_edit: Edytuj kryterium
+  Criterion_id_help: Użyj maksymalnie 50 znaków. Zacznij od litery lub cyfry, a słowa oddziel myślnikami lub podkreśleniami. Na przykład praca_zespołowa.
+  Criterion_invalid_id: Wybierz prawidłowy identyfikator, który nie jest zarezerwowany przez formularz oceny.
+  Criterion_duplicate_id: Kryterium o tym identyfikatorze już istnieje.
+  Criterion_invalid: Wpisz nazwę o długości do 255 znaków i wybierz prawidłowy typ kryterium.
+  Criterion_type_in_use: Nie można zmienić typu kryterium, ponieważ ma już odpowiedzi.
+  Criterion_in_use: Nie można usunąć tego kryterium, ponieważ jest używane w ocenie.
+  Criterion_confirm_delete: Usunąć to kryterium i wszystkie jego poziomy?
+  Back_to_criteria: Wróć do kryteriów
+  Criterion_levels: Poziomy kryterium
+  Criterion_levels_empty: To kryterium nie ma jeszcze poziomów.
+  Criterion_level_new: Nowy poziom
+  Criterion_level_edit: Edytuj poziom
+  Criterion_level_points: Punkty
+  Criterion_level_invalid: Wpisz opis i prawidłową całkowitą liczbę punktów.
+  Criterion_level_duplicate_points: To kryterium ma już poziom o tej liczbie punktów.
+  Criterion_level_in_use: Ta liczba punktów występuje w zapisanych odpowiedziach i nie można jej zmienić ani usunąć.
+  Criterion_level_confirm_delete: Usunąć ten poziom?
+  criterion_types:
+    ordered_levels: Poziomy punktowe
+    open_ended: Odpowiedź otwarta
   My_Dashboard: Mój pulpit
   My_messages: Moje wiadomości
+  Group_product_saved: Produkt został zapisany.
+  Group_product_waiting_for_submissions: Głosowanie rozpocznie się, gdy wszystkie grupy oddadzą swój produkt.
+  Group_product_feedback: Zobacz informację zwrotną
+  Self_evaluate_group_product: Oceń własny produkt
+  Group_product_submitted: Produkt oddany
+  Group_product_replace_link_with_file: Aby zastąpić link plikiem, usuń link i wybierz plik.
+  Deliver_group_product: Oddaj produkt
+  Back_to_dashboard: Wróć do panelu głównego
+  Review_products: Oceń grupy
+  Review_group_products: Oceń inne grupy
+  No_other_group_products: Nie ma innych grup do oceny.
+  Group_product_assessments: Oceny produktów grupowych
+  Past_assessments: Zakończone oceny
+  No_past_assessments: Nie masz jeszcze zakończonych ocen.
   Dashboard_user: Pulpit użytkownika %{user_name}
   Delete: Usuń
   Description: Opis
@@ -165,6 +290,14 @@ pl:
   Role_deleted_name: Usunięto rolę %{role}
   Roles: Role
   Scales: Skale
+  Save_students: Zapisz
+  Select_student: Wybierz
+  Remove_student: Usuń ucznia
+  Confirm_remove_student_from_course: Usunąć ucznia %{student} z kursu? Spowoduje to również usunięcie go z grup w tym kursie oraz usunięcie powiązanych wersji roboczych.
+  Confirm_remove_student_from_team: Usunąć ucznia %{student} z grupy w tej ocenie? Powiązane wersje robocze zostaną usunięte.
+  Student_removed_from_course: Uczeń został usunięty z kursu.
+  Student_removed_from_team: Uczeń został usunięty z grupy.
+  Student_team_has_votes: Grupa otrzymała lub oddała już głosy.
   Save: Zapisz
   Search: Wyszukiwanie
   Search_delete: Usuń
@@ -213,3 +346,4 @@ pl:
   Welcome_guest: Witaj, Gościu
   'Yes': Tak
   Select_an_option: Wybierz opcję
+  Close_evaluation: Zamknij wprowadzanie informacji

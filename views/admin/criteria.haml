@@ -1,0 +1,38 @@
+%h2=title(t(:Criteria))
+
+%p
+  %a.btn.btn-primary{href: url('/admin/criteria/new')}=t(:Criterion_new)
+  %a.btn.btn-default{href: url('/admin/criteria/export')}=t(:Criteria_export)
+
+- if @import_error
+  .alert.alert-danger{role: 'alert'}
+    - if @import_row
+      %strong=t(:Criteria_import_row, row: @import_row)
+    =@import_error
+
+%form{method: 'post', action: url('/admin/criteria/import'), enctype: 'multipart/form-data'}
+  .form-group
+    %label{for: 'criteria-file'}=t(:Criteria_import_file)
+    %input#criteria-file{type: 'file', name: 'file', accept: '.xlsx', required: true, aria: {describedby: 'criteria-file-help'}}
+    %p#criteria-file-help.help-block=t(:Criteria_import_help)
+  %p
+    %button.btn.btn-default{type: 'submit'}=t(:Criteria_import)
+
+%table.table.table-bordered
+  %thead
+    %tr
+      %th=t(:Id)
+      %th=t(:Name)
+      %th=t(:Criterion_type)
+      %th=t(:Actions)
+  %tbody
+    - @criteria.each do |criterion|
+      - path = admin_criterion_path(criterion)
+      %tr
+        %td&= criterion.id
+        %td&= criterion.name
+        %td&= t("criterion_types.#{criterion.criterion_type}", default: criterion.criterion_type.to_s)
+        %td
+          %a.btn.btn-default.btn-sm{href: url("#{path}/edit")}=t(:Edit)
+          %form{method: 'post', action: url("#{path}/delete"), style: 'display:inline', onsubmit: 'return confirm(this.dataset.confirm)', data: {confirm: t(:Criterion_confirm_delete)}}
+            %button.btn.btn-danger.btn-sm{type: 'submit'}=t(:Delete)

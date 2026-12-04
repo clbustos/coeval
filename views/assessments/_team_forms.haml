@@ -1,0 +1,69 @@
+- if @team_copy_sources
+  %h4=t(:Copy_teams_from_assessment)
+  - if @team_copy_sources.any?
+    %form.form-inline{method: 'post', action: url("/assessment/#{@assessment.id}/teams/copy")}
+      %input{type: 'hidden', name: '_csrf', value: group_product_token}
+      .form-group
+        %label{for: 'source_assessment_id'}=t(:Copy_teams_source)
+        %select.form-control{id: 'source_assessment_id', name: 'source_assessment_id', required: true}
+          %option{value: ''}=t(:Select)
+          - @team_copy_sources.each do |source|
+            %option{value: source.id}&=source[:name]
+      %button.btn.btn-default{type: 'submit'}=t(:Copy_teams)
+  - else
+    %p=t(:Copy_teams_no_sources)
+
+%h4=t(:Create_team)
+%form.form-inline{method:'post', action:url("/assessment/#{@assessment[:id]}/teams")}
+  .form-group
+    %label=t(:Name)
+    %input.form-control{type:'text', name:'name', required:true}
+  %button.btn.btn-primary{type:'submit'}=t(:Create)
+
+%h4=t(:Assign_students_to_teams)
+- if @teams_for_assignment.count==0
+  %p
+    %em=t(:Create_team_before_assigning_students)
+- elsif @course_students.count==0
+  %p
+    %em=t(:No_students)
+- else
+  - show_previews = group_product_manager?(@assessment.course)
+  - available_teams = @teams_for_assignment.reject { |team| @teams_with_votes.include?(team.id) }
+  %form{method:'post', action:url("/assessment/#{@assessment[:id]}/student_teams")}
+    %table.table
+      %thead
+        %tr
+          %th
+          %th=t(:Student)
+          %th=t(:Current_team)
+          - if show_previews
+            %th=t(:Preview)
+      %tbody
+        - @course_students.each do |student|
+          - assigned_team_id = @student_team_ids[student.id]
+          - locked = @teams_with_votes.include?(assigned_team_id)
+          %tr
+            %td
+              %input{type:'checkbox', name:'student_ids[]', value:student.id, checked: locked, disabled: locked, aria: {label: student[:name]}}
+            %td
+              &=student[:name]
+              - if show_previews && assigned_team_id && !locked
+                != partial(:remove_student_button, locals: {action: url("/assessment/#{@assessment.id}/teams/#{assigned_team_id}/students/#{student.id}/remove"), message: t(:Confirm_remove_student_from_team, student: student[:name]), return_to: nil})
+            %td
+              - if assigned_team_id
+                - assigned_team=@teams_for_assignment.find {|team| team[:id]==assigned_team_id}
+                =assigned_team ? assigned_team[:name] : "--"
+                - if locked
+                  %span.help-block=t(:Student_team_has_votes)
+              - else
+                %em=t(:Not_assigned)
+            - if show_previews
+              %td
+                != partial(:student_preview_buttons, locals: {assessment: @assessment, student_id: student.id})
+    .form-group
+      %label=t(:Team)
+      %select.form-control{name:'team_id', disabled: available_teams.empty?}
+        - available_teams.each do |team|
+          %option{value:team[:id]}=team[:name]
+    %button.btn.btn-primary{type:'submit', disabled: available_teams.empty?}=t(:Save_students)

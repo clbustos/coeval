@@ -43,6 +43,81 @@ class UserDashboardInfo
     res[:guardados]==res[:n]
   end
 
+  def student_dashboard?
+    user[:role_id] == 'student' && user[:active]
+  end
+
+  def active_peer_assessments(now = Time.now)
+    assessments = user.assessments.where(product_assessment: false, active: true)
+    return assessments.all unless user[:role_id] == 'student'
+    return [] unless student_dashboard?
+
+    open_assessments(assessments.where(course_id: active_course_ids), now)
+  end
+
+  def active_product_assessments(now = Time.now)
+    return [] unless user[:active]
+
+    assessments = product_assessments.where(active: true, course_id: active_course_ids).order(:name)
+    student_dashboard? ? open_assessments(assessments, now) : assessments.all
+  end
+
+  def product_task_status(assessment)
+    products = Coeval::GroupProducts.new(assessment)
+    own_teams = if StudentCourse[course_id: assessment[:course_id], student_id: user[:id]] &&
+                   user.authorizations.any? { |authorization| authorization.id == 'assessment_evaluate' }
+                  products.teams_for(user[:id])
+                else
+                  []
+                end
+
+    staff_targets = products.staff_team_ids(user[:id])
+    external_targets = products.external_team_ids(user[:id])
+    peer_targets = own_teams.empty? ? [] : products.targets_for(own_teams) - staff_targets
+    self_targets = peer_targets & own_teams
+    independent_targets = (staff_targets | external_targets) - self_targets
+    other_targets = (peer_targets - self_targets) - independent_targets
+    review_targets = independent_targets | peer_targets
+    submissions = products.product_metadata
+    submitted_teams = submissions.keys
+    reviewed_teams = products.reviews.where(reviewer_id: user[:id]).select_map(:team_id)
+    open = assessment[:active] && assessment.course[:active] && assessment.moment_to_evaluate?
+    voting_open = open && products.all_products_submitted?(submitted_teams)
+    completed_targets = peer_targets.empty? ? {} : products.targets_meeting_vote_minimum(own_teams)
+    minimum_met_ids = peer_targets.select do |team_id|
+      source_id = self_targets.include?(team_id) ? team_id : own_teams.first
+      completed_targets.fetch(source_id).include?(team_id)
+    end
+    {
+      show_delivery: own_teams.any?,
+      evaluation_open: open,
+      delivered: (own_teams - submitted_teams).empty?,
+      own_submissions: submissions.slice(*own_teams).values,
+      show_self_evaluation: self_targets.any?,
+      can_self_evaluate: voting_open,
+      self_evaluated: (self_targets - reviewed_teams).empty?,
+      show_review: other_targets.any?,
+      can_review: voting_open,
+      review_teams: products.teams.select { |team_id, _| review_targets.include?(team_id) },
+      reviewed_team_ids: reviewed_teams,
+      minimum_met_ids: minimum_met_ids,
+      self_review_team_ids: self_targets,
+      waiting_review_team_ids: voting_open ? [] : peer_targets,
+      delivered_team_ids: submitted_teams,
+      reviewed: (other_targets - reviewed_teams).empty?,
+      waiting_for_deliveries: open && !voting_open && peer_targets.any?
+    }
+  end
+
+  def past_assessments(now = Time.now)
+    return [] unless student_dashboard?
+
+    peer_assessments = user.assessments.where(product_assessment: false).all
+    (peer_assessments + product_assessments.all)
+      .select { |assessment| assessment.periods_ended?(now) }
+      .sort_by { |assessment| [-[assessment[:end_time_feedback], assessment[:end_time_evaluation]].max.to_f, assessment[:id]] }
+  end
+
   def active_teacher_courses
     if @user[:role_id]=='administrator'
       return Course.where(active:true).order(:name).all.map do |course|
@@ -120,5 +195,32 @@ class UserDashboardInfo
     end
 
     out
+  end
+
+  private
+
+  def active_course_ids
+    Course.where(active: true).select(:id)
+  end
+
+  def open_assessments(assessments, now)
+    assessments.all.select do |assessment|
+      assessment.moment_to_evaluate?(now) || assessment.feedback_moment?(now)
+    end
+  end
+
+  def product_assessments
+    invitation_ids = $db[:external_evaluator_invitations].where(user_id: user[:id]).select(:id)
+    external_team_ids = $db[:external_product_assignments].where(invitation_id: invitation_ids).select(:team_id)
+    staff_course_ids = Course.where(teacher_id: user[:id])
+      .or(id: AssistantTeacher.where(teacher_id: user[:id]).select(:course_id)).select(:id)
+    teams = Team.where(id: external_team_ids).or(teacher_id: user[:id])
+    if user.authorizations.any? { |authorization| authorization.id == 'assessment_evaluate' }
+      own_team_ids = StudentTeam.where(student_id: user[:id]).select(:team_id)
+      own_assessment_ids = Assessment.where(course_id: user.courses.select(:id)).select(:id)
+      teams = teams.or(id: own_team_ids, assessment_id: own_assessment_ids)
+    end
+    Assessment.where(product_assessment: true)
+      .where(Sequel.|({id: teams.select(:assessment_id)}, {course_id: staff_course_ids}))
   end
 end

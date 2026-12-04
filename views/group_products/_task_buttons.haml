@@ -1,0 +1,15 @@
+- actions = []
+- actions << ['delivery', :Deliver_group_product, status[:evaluation_open], status[:delivered]] if show_delivery && status[:show_delivery]
+- actions << ['self_evaluation', :Self_evaluate_group_product, status[:can_self_evaluate], status[:self_evaluated]] if show_review_actions && status[:show_self_evaluation]
+- actions << ['review', :Review_group_products, status[:can_review], status[:reviewed]] if show_review_actions && status[:show_review]
+- actions.each do |task, label, enabled, complete|
+  - if enabled
+    %a.btn{href: url("#{path}?task=#{task}#{query}"), class: complete ? 'btn-success' : 'btn-default'}
+      =t(label)
+      - if complete
+        %span.glyphicon.glyphicon-ok{'aria-hidden' => 'true'}
+        %span.sr-only=t(:Complete)
+  - else
+    %button.btn.btn-default{type: 'button', disabled: true}=t(label)
+- if status[:waiting_for_deliveries]
+  %p.help-block=t(:Group_product_waiting_for_submissions)

@@ -1,0 +1,35 @@
+%h1 Evaluadores externos
+%p
+  %a{href: url("/course/#{@external_course[:id]}")}= @external_course[:name]
+%form{method: 'post', action: url("/course/#{@external_course[:id]}/external-evaluators")}
+  %input{type: 'hidden', name: '_csrf', value: group_product_token}
+  .form-group
+    %label{for: 'external-name'} Nombre
+    %input.form-control{id: 'external-name', name: 'name', required: true, maxlength: 255}
+  .form-group
+    %label{for: 'external-email'} Correo electrónico
+    %input.form-control{id: 'external-email', name: 'email', type: 'email', required: true, maxlength: 255}
+  %button.btn.btn-primary{type: 'submit'} Enviar invitación
+
+%table.table
+  %thead
+    %tr
+      %th Nombre
+      %th Correo
+      %th Estado
+  %tbody
+    - @invitations.each do |invitation|
+      %tr
+        %td= invitation[:name]
+        %td= invitation[:email]
+        %td
+          - if invitation[:user_id]
+            Aceptada
+          - elsif invitation[:declined_at]
+            Rechazada
+          - elsif invitation[:expires_at] && invitation[:expires_at] <= Time.now
+            Vencida
+          - elsif invitation[:email_sent]
+            Pendiente de aceptación
+          - else
+            Pendiente de envío

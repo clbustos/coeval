@@ -1,0 +1,9 @@
+%fieldset.criterion-options{disabled: read_only}
+  %legend.criterion-title&=criterion[:criterion_name]
+  - criterion[:levels].each do |level|
+    - points = level[:points]
+    - label = level[:description].to_s.empty? ? points.to_s : "#{level[:description]} (#{t(:points, points: points)})"
+    .radio
+      %label
+        %input{type: 'radio', name: field_name, value: points, checked: selected.to_s == points.to_s, required: required}
+        &=label

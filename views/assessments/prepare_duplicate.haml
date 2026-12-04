@@ -37,12 +37,8 @@
           =partial(:datetime_input, :locals=>{field: field, assessment:@duplicate_schedule})
 
 
-    %div.panel-heading=t(:Criteria)
-    %div.panel-body
-      - Criterion.each do |criterion|
-        .form-group
-          %label.control-label.col-sm-2{for:"criterion_#{criterion[:id]}"}=criterion[:name]
-          %input.col-sm-2{type:'textbox', id:"criterion_#{criterion[:id]}",  name:"criterion[#{criterion[:id]}]", value: @criteria_hash[criterion[:id]]}
+    .panel-body
+      != partial(:assessment_criteria_picker, locals: {assessment: @assessment, lock_responses: false})
 
     %div.panel-heading=t(:Teams)
     %div.panel-body

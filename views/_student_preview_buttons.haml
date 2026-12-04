@@ -1,0 +1,4 @@
+- path = "/assessment/#{assessment.id}/student/#{student_id}/preview"
+.btn-group{role: 'group', aria: {label: t(:Preview)}}
+  %a.btn.btn-default.btn-xs{href: url("#{path}/survey")}=t(:Preview_student_survey)
+  %a.btn.btn-default.btn-xs{href: url("#{path}/feedback")}=t(:Preview_feedback)

@@ -1,0 +1,11 @@
+%h1=t(:Preview_feedback)
+%p=@assessment[:name]
+.alert.alert-info{role: 'status'}=t(:Group_product_feedback_preview_notice)
+%p
+  != partial('group_products/preview_buttons', locals: {assessment: @assessment})
+  %a.btn.btn-default{href: url(@product_base)}=t(:Back_to_assessment)
+
+- if @product_criteria.empty?
+  %p=t(:Group_product_missing_criteria)
+- else
+  != partial('group_products/results')

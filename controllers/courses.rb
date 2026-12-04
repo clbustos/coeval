@@ -60,6 +60,10 @@ get '/course/:id' do |id|
   @assessments=@course_assessments.to_h {|assessment| [assessment[:id], assessment[:name]]}
   @students = @course.students
   @teams=Team.where(assessment_id: @assessments.keys).as_hash(:id, :name)
+  if @course_management_access || @assessment_management_access
+    @locked_team_ids = Team.ids_with_votes(@teams.keys)
+    @students_with_locked_teams = StudentTeam.where(team_id: @locked_team_ids).distinct.select_map(:student_id)
+  end
   @teams_by_assessment=@course_assessments.to_h do |assessment|
     teams=Team.where(assessment_id:assessment[:id])
     teams=teams.where(teacher_id:session['user_id']) if @assistant_course_access && !@assistant_course_monitor
@@ -74,11 +78,11 @@ get '/course/:id' do |id|
   end
   @current_assistant_teachers=@course.assistant_teachers
   @student_search=params['student_search'].to_s.strip
-  if auth_to('course_admin') and @student_search.length>0
-    current_student_ids=@students.map(:id)
+  if @course_management_access && !@student_search.empty?
+    current_student_ids = @students.select_map(:id)
     @student_search_results=User.where(role_id:"student")
                                 .where(Sequel.ilike(:name, "%#{@student_search}%"))
-                                .exclude(id:current_student_ids)
+                                .exclude(id: current_student_ids - @students_with_locked_teams)
                                 .order(:name)
                                 .limit(20)
   else
@@ -96,12 +100,52 @@ post '/course/:id/student_courses' do |id|
   halt 403 unless auth_to('course_admin')
   @course=Course[id]
   raise Coeval::NoCourseIdError, id unless @course
-  user=User[params['user_id']]
-  raise Coeval::NoUserIdError, params['user_id'] unless user
+  actor = User[session['user_id']]
+  halt 403 unless actor[:role_id] == 'administrator' || actor.id == @course[:teacher_id]
 
-  StudentCourse.find_or_create(course_id:@course[:id], student_id:user[:id])
-  add_message(t(:Student_added_to_course, student_name:user[:name], course_name:@course[:name]))
+  student_ids = Array(params['student_ids'] || params['user_id']).map(&:to_i).uniq
+  if student_ids.empty?
+    add_message(t(:No_students_selected), :error)
+    redirect url("/course/#{@course.id}")
+  end
+
+  students = User.where(id: student_ids, role_id: 'student').all
+  halt 403 unless students.size == student_ids.size
+
+  $db.transaction do
+    @course.lock!
+    students.each do |student|
+      StudentCourse.find_or_create(course_id: @course.id, student_id: student.id)
+    end
+  end
+  students.each do |student|
+    add_message(t(:Student_added_to_course, student_name: student[:name], course_name: @course[:name]))
+  end
   redirect url("/course/#{@course[:id]}")
+end
+
+post '/course/:id/student_courses/:student_id/remove' do |id, student_id|
+  halt 403 unless auth_to('course_admin')
+  validate_group_product_token!
+  course = Course[id] || halt(404)
+  actor = User[session['user_id']]
+  halt 403 unless actor[:role_id] == 'administrator' || actor.id == course[:teacher_id]
+
+  $db.transaction do
+    course.lock!
+    assessment_ids = Assessment.where(course_id: course.id).order(:id).for_update.select_map(:id)
+    enrollment = StudentCourse.where(course_id: course.id, student_id: student_id)
+    halt 404 if enrollment.empty?
+
+    team_ids = StudentTeam.where(student_id: student_id, team_id: Team.where(assessment_id: assessment_ids).select(:id))
+                          .select_map(:team_id)
+    halt 409, t(:Student_team_has_votes) if Team.ids_with_votes(team_ids).any?
+    Team.remove_student_from_teams(student_id, team_ids)
+    enrollment.delete
+  end
+
+  add_message(t(:Student_removed_from_course))
+  redirect url("/course/#{course.id}"), 303
 end
 
 get '/course/:id/assessments' do |id|
@@ -140,21 +184,32 @@ post '/course/:id/assessments' do |id|
     redirect back
   end
 
+  product_assessment = params['assessment_type'] == 'product'
+  halt 403 if product_assessment && !group_product_manager?(@course)
+  product_options = product_assessment ? group_product_options : {}
+
   now=Time.now
   evaluation_end=now + (60*60*24*30)
-  assessment=Assessment.create(
-    course_id:@course[:id],
-    active:!params['active'].nil?,
-    name:name,
-    description:params['description'],
-    start_time_evaluation:now,
-    end_time_evaluation:evaluation_end,
-    start_time_feedback:evaluation_end,
-    end_time_feedback:now + (60*60*24*60),
-    grade_system:params['grade_system'].to_s.strip.empty? ? 'chilean' : params['grade_system'].to_s.strip,
-    grade_parameter_1:params['grade_parameter_1'].to_s.strip.empty? ? 60 : params['grade_parameter_1'].to_i,
-    grade_parameter_2:params['grade_parameter_2'].to_s.strip.empty? ? nil : params['grade_parameter_2'].to_i
-  )
+  orders = assessment_criterion_orders
+  assessment = $db.transaction do
+    assessment = Assessment.create(
+      **product_options,
+      product_assessment: product_assessment,
+      course_id:@course[:id],
+      active:!params['active'].nil?,
+      name:name,
+      description:params['description'],
+      start_time_evaluation:now,
+      end_time_evaluation:evaluation_end,
+      start_time_feedback:evaluation_end,
+      end_time_feedback:now + (60*60*24*60),
+      grade_system:params['grade_system'].to_s.strip.empty? ? 'chilean' : params['grade_system'].to_s.strip,
+      grade_parameter_1:params['grade_parameter_1'].to_s.strip.empty? ? 60 : params['grade_parameter_1'].to_i,
+      grade_parameter_2:params['grade_parameter_2'].to_s.strip.empty? ? nil : params['grade_parameter_2'].to_i
+    )
+    assessment.update_criteria(orders, replace: true) unless orders.empty?
+    assessment
+  end
   add_message(t(:Assessment_created, assessment_name:assessment[:name]))
   redirect url("/assessment/#{assessment[:id]}")
 end

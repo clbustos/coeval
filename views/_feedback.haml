@@ -22,10 +22,12 @@
         %span.titulo=criterion
         %span
           =gs.output(value)
-- if qualitative_feedback
+- comments = qualitative_feedback.reject { |response| response[:omitted] || response[:response_value].to_s.strip.empty? }
+- if comments.any?
+  - criterion_names = Criterion.where(id: comments.map { |response| response[:criterion_id] }.uniq).to_hash(:id, :name)
   %h3=t(:Qualitative_feedback)
   %div.list-group
-  - qualitative_feedback.each do |response|
-    -if !response[:omitted] and response[:response_value] and response[:response_value].length>1
+    - comments.each do |response|
       %div.list-group-item
-        =response[:response_value]
+        %h4.list-group-item-heading&=criterion_names[response[:criterion_id]]
+        %div{style: 'white-space: pre-wrap; overflow-wrap: anywhere'}&=response[:response_value]

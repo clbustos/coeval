@@ -1,0 +1,41 @@
+- if @results_by_team.any?
+  %h2=t(:Group_product_results)
+  - @results_by_team.each do |team_id, reviews|
+    %h3&= @product_teams[team_id][:name]
+    %table.table
+      %thead
+        %tr
+          %th=t(:evaluation_type)
+          - if @product_manager
+            %th=t(:evaluator)
+          - @product_criteria.each do |criterion|
+            %th&=criterion[:criterion_name]
+      %tbody
+        - reviews.each do |review|
+          %tr
+            - source_id = review[:source_team_id]
+            %td
+              - if review[:staff_review]
+                =t(:Group_product_staff_review)
+              - elsif source_id.nil?
+                Externa
+              - else
+                =source_id == team_id ? 'Autoevaluación' : 'Entre grupos'
+            - if @product_manager
+              %td&= @reviewers[review[:reviewer_id]]
+            - answers = @responses_by_review.fetch(review[:id], {})
+            - @product_criteria.each do |criterion|
+              - open_ended = criterion[:criterion_type] == 'open_ended'
+              %td{style: ('white-space: pre-wrap; overflow-wrap: anywhere' if open_ended)}&=answers[criterion[:criterion_id]]
+        - scores = @weighted_scores.fetch(team_id)
+        - unless scores.empty?
+          %tr.active
+            %th{scope: 'row', colspan: (@product_manager ? 2 : 1)}=t(:Group_product_weighted_score)
+            - @product_criteria.each do |criterion|
+              - id = criterion[:criterion_id]
+              %td
+                - if (score = scores[id])
+                  - grade = @group_products.criterion_grade(criterion, score)
+                  =grade ? format('%.2f (%.1f)', score, grade) : format('%.2f', score)
+                - elsif scores.key?(id)
+                  =t(:Group_product_weighted_pending)

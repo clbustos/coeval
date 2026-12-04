@@ -1,0 +1,18 @@
+%h2=t(:Assign_external_reviewers)
+- if @invitations.empty?
+  %p Las personas invitadas aparecerán aquí al aceptar la invitación al curso.
+- @invitations.each do |invitation|
+  - assigned = @assignments.select { |row| row[:invitation_id] == invitation[:id] }.map { |row| row[:team_id] }
+  %form{method: 'post', action: url("#{@product_base}/assignments")}
+    %input{type: 'hidden', name: '_csrf', value: group_product_token}
+    - if @product_task == 'assignments'
+      %input{type: 'hidden', name: 'return_to_assignments', value: '1'}
+    %input{type: 'hidden', name: 'invitation_id', value: invitation[:id]}
+    %fieldset
+      %legend= "#{invitation[:name]} (#{invitation[:email]})"
+      - @product_teams.each do |team_id, team|
+        .checkbox
+          %label
+            %input{type: 'checkbox', name: 'team_ids[]', value: team_id, checked: assigned.include?(team_id)}
+            = team[:name]
+    %button.btn.btn-primary{type: 'submit'} Guardar asignaciones

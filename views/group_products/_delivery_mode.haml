@@ -1,0 +1,7 @@
+.form-group
+  %label{for: 'product-delivery-mode'}=t(:Group_product_delivery_mode)
+  %select#product-delivery-mode.form-control{name: 'product_delivery_mode', aria: {describedby: 'product-delivery-mode-help'}}
+    - mode = assessment ? assessment[:product_delivery_mode] : 'both'
+    - Coeval::GroupProducts::DELIVERY_MODES.each do |option|
+      %option{value: option, selected: option == mode}=t("group_product_delivery_modes.#{option}")
+  %p#product-delivery-mode-help.help-block=t(:Group_product_delivery_mode_help)

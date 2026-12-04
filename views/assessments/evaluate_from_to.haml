@@ -1,5 +1,8 @@
 =partial(:assessment_schedule, locals:{assessment:@assessment, fields:[:start_time_evaluation, :end_time_evaluation]})
 - assessment_complete=@cem.student_assessment[:complete]
+- read_only = assessment_complete || @preview_student
+- if @preview_student
+  .alert.alert-info{role: 'status'}=t(:Student_view_preview, student: @preview_student[:name])
 .header
   %h2=title(t(:evaluate_from_to, :assessment=>@assessment[:name], :student_from=>@student_from[:name], :student_to=>@student_to[:name]))
 %ul.breadcrumb
@@ -34,33 +37,27 @@
 
 %h3=t(:Criteria)
 - some_info =@cem.student_criteria.count>0
-%form{method: "post", action: url("/assessment/receive_response")}
-  - unless assessment_complete
+%form{method: ("post" unless @preview_student), action: (url("/assessment/receive_response") unless @preview_student)}
+  - unless read_only
     %input{type: "hidden", name: 'assessment_id', value: @assessment[:id]}
     %input{type: "hidden", name: 'student_from', value: @student_from[:id]}
     %input{type: "hidden", name: 'student_to', value: @student_to[:id]}
   %div.list-group
-  - @cem.structure.each do |criterion|
+    - @cem.structure.each do |criterion|
 
-    - criterion_id=criterion[:criterion_id]
-    - prev_value=@cem.student_criteria.fetch(criterion_id, nil)
-    %div.list-group-item{:class=>(some_info and prev_value.nil?) ? "list-group-item-warning":""}
-      %h4.list-group-item-heading= criterion[:criterion_name]
-      - if criterion[:criterion_type]=="ordered_levels"
-        - criterion[:levels].each do |level|
-          - points=level[:points]
-          %div.radio
-            %label
-              %input{type:'radio', name:criterion_id, value:points, checked: prev_value==points.to_s, disabled: assessment_complete }
-              =level[:description]
-              ="(#{t(:points, points:level[:points])})"
-      -elsif criterion[:criterion_type]=="open_ended"
-        -if assessment_complete
-          %p=@cem.student_criteria.fetch(criterion_id, "")
+      - criterion_id=criterion[:criterion_id]
+      - prev_value=@cem.student_criteria.fetch(criterion_id, nil)
+      %div.list-group-item{:class=>(some_info and prev_value.nil?) ? "list-group-item-warning":""}
+        - if criterion[:criterion_type] == 'open_ended'
+          %h4.list-group-item-heading&=criterion[:criterion_name]
+          - if assessment_complete
+            %p&=@cem.student_criteria.fetch(criterion_id, "")
+          - else
+            %textarea.form-control{rows: 3, name: criterion_id, disabled: !!@preview_student}&=@cem.student_criteria.fetch(criterion_id, "")
         - else
-          %textarea.form-control{rows:"3", name:criterion_id}=@cem.student_criteria.fetch(criterion_id, "")
+          != partial(:criterion_radios, locals: {criterion: criterion, field_name: criterion_id, selected: prev_value, read_only: !!read_only, required: false})
   %div
-    - unless assessment_complete
+    - unless read_only
       %input.btn.btn-default{type:"submit", name:"save", value:t(:Save)}
       %input.btn.btn-primary{type:"submit", name:"save_and_submit",value:t(:Save_and_Submit)}
     %a.btn.btn-default{:href=>"/assessment/#{@assessment[:id]}"}=t(:Cancel_go_to_assessment)
