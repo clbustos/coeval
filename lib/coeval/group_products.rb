@@ -31,9 +31,15 @@ module Coeval
 
     def external_team_ids(user_id)
       invitations = $db[:external_evaluator_invitations].where(course_id: @assessment[:course_id], user_id: user_id)
-      $db[:external_product_assignments].where(
-        invitation_id: invitations.select(:id), team_id: @teams.keys
-      ).select_map(:team_id)
+      external_assignments.where(invitation_id: invitations.select(:id)).select_map(:team_id)
+    end
+
+    def external_invitations
+      $db[:external_evaluator_invitations].where(course_id: @assessment[:course_id]).exclude(user_id: nil)
+    end
+
+    def external_assignments
+      $db[:external_product_assignments].where(team_id: teams.keys)
     end
 
     def staff_team_ids(user_id)
@@ -199,20 +205,53 @@ module Coeval
     end
 
     def targets_meeting_vote_minimum(source_ids)
+      targets = source_ids.to_h { |source_id| [source_id, []] }
+      each_student_review_pair(source_ids) do |source_id, target_id, completed, required|
+        targets.fetch(source_id) << target_id if completed >= required
+      end
+      targets
+    end
+
+    def progress_summary(delivered_team_ids)
+      deliveries = teams.map do |team_id, team|
+        { name: team[:name], completed: delivered_team_ids.include?(team_id) ? 1 : 0, assigned: 1 }
+      end
+      students = teams.transform_values { |team| { name: team[:name], targets: [] } }
+      each_student_review_pair(teams.keys) do |source_id, target_id, completed, required|
+        students.fetch(source_id)[:targets] << {
+          name: teams.fetch(target_id)[:name], completed: [completed, required].min, assigned: required
+        }
+      end
+      students.each_value do |row|
+        row[:completed] = row[:targets].sum { |target| target[:completed] }
+        row[:assigned] = row[:targets].sum { |target| target[:assigned] }
+      end
+      evaluators = staff_and_external_progress(reviews.all, external_invitations.all, external_assignments.all)
+                   .group_by { |row| row[:role] }
+      { delivery: deliveries, student: students.values, teacher: evaluators.fetch(:teacher, []),
+        external: evaluators.fetch(:external, []) }.transform_values do |entries|
+        { completed: entries.sum { |entry| entry[:completed] }, total: entries.sum { |entry| entry[:assigned] },
+          entries: entries }
+      end
+    end
+
+    private def each_student_review_pair(source_ids)
       eligible_students = User.where(active: true, id: @assessment.course.students.select(:id)).select(:id)
       members_by_team = StudentTeam.where(team_id: source_ids, student_id: eligible_students)
                                    .all.group_by { |row| row[:team_id] }
-      votes_by_pair = reviews.where(source_team_id: source_ids).all
+      votes_by_pair = reviews.where(source_team_id: source_ids, staff_review: false).all
                              .group_by { |row| [row[:source_team_id], row[:team_id]] }
 
-      source_ids.to_h do |source_id|
+      source_ids.each do |source_id|
         members = members_by_team.fetch(source_id, []).map { |row| row[:student_id] }
+        next if members.empty?
+
         required = @assessment[:product_voter_count] || members.length
-        completed = targets_for([source_id]).select do |target_id|
+        targets_for([source_id]).each do |target_id|
           votes = votes_by_pair.fetch([source_id, target_id], [])
-          members.any? && votes.count { |row| members.include?(row[:reviewer_id]) } >= required
+          completed = votes.count { |row| members.include?(row[:reviewer_id]) }
+          yield source_id, target_id, completed, required
         end
-        [source_id, completed]
       end
     end
 
@@ -223,6 +262,14 @@ module Coeval
     end
 
     def evaluator_progress(submitted_reviews, invitations, assignments, pending)
+      groups = teams.map do |team_id, team|
+        assigned = targets_for([team_id]).size
+        { name: team[:name], role: :group, completed: assigned - pending.fetch(team_id), assigned: assigned }
+      end
+      staff_and_external_progress(submitted_reviews, invitations, assignments) + groups
+    end
+
+    private def staff_and_external_progress(submitted_reviews, invitations, assignments)
       course_id = @assessment[:course_id]
       staff_ids = [@assessment.course[:teacher_id]] |
                   AssistantTeacher.where(course_id: course_id).select_map(:teacher_id) |
@@ -236,19 +283,22 @@ module Coeval
       staff = User.where(id: staff_ids.compact, active: true).order(:name, :id).map do |user|
         targets = staff_team_ids(user.id)
         reviewed = staff_targets.fetch(user.id, []).map { |review| review[:team_id] }
-        { name: user[:name], role: :teacher, completed: (targets & reviewed).size, assigned: targets.size }
+        reviewer_progress(user[:name], :teacher, targets, reviewed)
       end
       external = invitations.map do |invitation|
         targets = assignments_by_invitation.fetch(invitation[:id], []).map { |assignment| assignment[:team_id] }
         reviewed = external_targets.fetch(invitation[:user_id], []).map { |review| review[:team_id] }
-        { name: invitation[:name], role: :external, completed: (targets & reviewed).size, assigned: targets.size }
+        reviewer_progress(invitation[:name], :external, targets, reviewed)
       end
-      groups = teams.map do |team_id, team|
-        assigned = targets_for([team_id]).size
-        { name: team[:name], role: :group, completed: assigned - pending.fetch(team_id), assigned: assigned }
-      end
+      staff + external
+    end
 
-      staff + external + groups
+    private def reviewer_progress(name, role, targets, reviewed)
+      completed_ids = targets & reviewed
+      target_progress = targets.map do |team_id|
+        { name: teams.fetch(team_id)[:name], completed: completed_ids.include?(team_id) ? 1 : 0, assigned: 1 }
+      end
+      { name: name, role: role, completed: completed_ids.size, assigned: targets.size, targets: target_progress }
     end
 
     def self.valid_url?(value)

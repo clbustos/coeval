@@ -58,22 +58,11 @@
       %p=t(:Group_product_no_feedback)
     - else
       != partial('group_products/results')
-    %p
-      %a.btn.btn-default{href: url("#{@product_base}/results.xlsx")}=t(:Export_to_Excel)
-
-  %a.btn.btn-default{href: url("/assessment/#{@assessment[:id]}/edit")}=t(:Edit)
-  %a.btn.btn-default{href: url("/course/#{@product_course[:id]}/external-evaluators")} Evaluadores externos del curso
-
-  %p
-    != partial('group_products/preview_buttons', locals: {assessment: @assessment})
-
   %h2 Configuración de la evaluación de productos
   %form{method: 'post', action: url("#{@product_base}/settings")}
     %input{type: 'hidden', name: '_csrf', value: group_product_token}
     != partial('group_products/settings', locals: {voter_count: @assessment[:product_voter_count], self_evaluation: @assessment[:product_self_evaluation], assessment: @assessment})
     %button.btn.btn-primary{type: 'submit'} Guardar configuración
-
-  != partial('group_products/external_assignments')
 
 - if @product_task == 'assignments'
   %p

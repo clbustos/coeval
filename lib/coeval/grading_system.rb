@@ -40,8 +40,6 @@ module Coeval
     # In Chile, exams are typically graded using a system known as the "Chilean grading scale"
     # or "7-point grading scale." This scale assigns grades based on a 1 to 7 range,
     # where 1 is the lowest grade and 7 is the highest grade.
-    # The scale is commonly used in educational institutions in Chile,
-    # including schools and universities.
     # The first parameter of the class represents the exigence level,
     # as percentage
     # @param value a value from 0 to 1

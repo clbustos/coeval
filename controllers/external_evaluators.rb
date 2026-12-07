@@ -5,7 +5,7 @@ helpers do
   def load_external_evaluator_course(id)
     @external_course = Course[id]
     halt 404 unless @external_course
-    halt 403 unless group_product_manager?(@external_course)
+    halt 403 unless can_manage_course_assessments?(@external_course)
     @external_invitations = $db[:external_evaluator_invitations].where(course_id: @external_course[:id])
   end
 

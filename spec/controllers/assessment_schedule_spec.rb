@@ -1,4 +1,5 @@
 require_relative '../spec_helper'
+require 'nokogiri'
 
 RSpec.describe 'Assessment schedule actions' do
   before do
@@ -22,7 +23,7 @@ RSpec.describe 'Assessment schedule actions' do
     expect(@assessment[:end_time_evaluation]).to eq(@now + 604800)
     expect(@assessment[:start_time_feedback]).to eq([start_feedback + 604800, @now + 604800].max)
     expect(@assessment[:end_time_feedback]).to be > @assessment[:start_time_feedback]
-    expect(@assessment.moment_to_evaluate?).to be(true)
+    expect(@assessment.evaluation_moment?).to be(true)
   end
 
   it 'closes entry immediately and blocks an already open peer evaluation form' do
@@ -41,7 +42,7 @@ RSpec.describe 'Assessment schedule actions' do
     schedule('close_evaluation')
     expect(last_response).to be_redirect
     expect(@assessment.values).to eq(original.merge(end_time_evaluation: @now))
-    expect(@assessment.moment_to_evaluate?).to be(false)
+    expect(@assessment.evaluation_moment?).to be(false)
 
     login_as(student)
     get form_path
@@ -81,12 +82,19 @@ RSpec.describe 'Assessment schedule actions' do
     expect(@assessment[:end_time_feedback]).to be_nil
   end
 
-  it 'starts feedback now and closes it one week later' do
+  it 'closes evaluation immediately and opens feedback for one week' do
     login_as(@scenario[:teacher])
+    @assessment.update(start_time_feedback: @now + 7200, end_time_feedback: @now + 10800)
+    expect(@assessment.evaluation_moment?).to be(true)
+    expect(@assessment.feedback_moment?).to be(false)
+
     schedule('open_feedback')
+    expect(last_response).to be_redirect
     expect(@assessment[:end_time_evaluation]).to eq(@now)
     expect(@assessment[:start_time_feedback]).to eq(@now)
     expect(@assessment[:end_time_feedback]).to eq(@now + 604800)
+    expect(@assessment.evaluation_moment?).to be(false)
+    expect(@assessment.feedback_moment?).to be(true)
   end
 
   it 'closes feedback without changing the other dates' do
@@ -147,11 +155,27 @@ RSpec.describe 'Assessment schedule actions' do
     end
   end
 
-  it 'shows the four buttons to the course administrator' do
+  it 'shows only the schedule buttons relevant to each period' do
     login_as(@scenario[:teacher])
-    get "/assessment/#{@assessment[:id]}"
-    %w[open_evaluation close_evaluation open_feedback close_feedback].each do |action|
-      expect(last_response.body).to include("/schedule/#{action}")
+    path = "/assessment/#{@assessment.id}"
+    @assessment.update(start_time_evaluation: @now + 60, end_time_evaluation: @now + 120,
+                       start_time_feedback: @now + 180, end_time_feedback: @now + 240)
+    @now += 30
+
+    [
+      %w[open_evaluation open_feedback],
+      %w[close_evaluation open_feedback],
+      %w[open_evaluation open_feedback],
+      %w[open_evaluation close_feedback],
+      %w[open_evaluation open_feedback]
+    ].each do |expected_actions|
+      get path
+      expect(last_response).to be_ok
+      forms = Nokogiri::HTML(last_response.body).css("form[action^='#{path}/schedule/']")
+      expect(forms.map { |form| form['action'] }).to match_array(
+        expected_actions.map { |action| "#{path}/schedule/#{action}" }
+      )
+      @now += 60
     end
   end
 end

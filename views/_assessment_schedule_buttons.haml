@@ -1,5 +1,15 @@
 - if can_manage_assessment_schedule?(assessment)
+  %h3=t(:Schedule_operations)
   .btn-group.btn-group-sm{role:'group', 'aria-label'=>t(:Assessment_schedule_actions)}
-    - {open_evaluation: :Open_evaluation, close_evaluation: :Close_evaluation, open_feedback: :Open_feedback, close_feedback: :Close_feedback}.each do |action, label|
-      %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/#{action}"), style:'display:inline-block'}
-        %button.btn{type:'submit', class:%i[close_evaluation close_feedback].include?(action) ? 'btn-warning' : 'btn-default'}=t(label)
+    - if !assessment.evaluation_moment?
+      %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/open_evaluation"), style:'display:inline-block'}
+        %button.btn.btn-default{type:'submit'}=t(:Open_evaluation)
+    - if assessment.evaluation_moment?
+      %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/close_evaluation"), style:'display:inline-block'}
+        %button.btn.btn-default{type:'submit'}=t(:Close_evaluation)
+    - if !assessment.feedback_moment?
+      %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/open_feedback"), style:'display:inline-block'}
+        %button.btn.btn-default{type:'submit'}=t(:Open_feedback)
+    - if assessment.feedback_moment?
+      %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/close_feedback"), style:'display:inline-block'}
+        %button.btn.btn-warning{type:'submit'}=t(:Close_feedback)

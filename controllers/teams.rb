@@ -27,7 +27,15 @@ get '/team/:id' do |id|
 
   raise Coeval::NoTeamIdError, id if !@team
 
-
+  assessment = @team.assessment
+  course_manager = can_manage_course_assessments?(assessment.course)
+  locked_team_ids = Team.ids_with_votes([@team.id]) if course_manager
+  @can_remove_members = Coeval::ControllersPermits.can_remove_team_student?(
+    course_manager: course_manager, team_id: @team.id, locked_team_ids: locked_team_ids
+  )
+  @show_student_previews = Coeval::ControllersPermits.can_preview_team_students?(@team, course_manager: course_manager) do
+    assistant_visible_team_ids_for(assessment, session['user_id'])
+  end
 
   haml "assessments/team".to_sym, escape_html: false
 end

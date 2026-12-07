@@ -7,7 +7,7 @@
   %li.active=t(:New_assessment)
 
 %form{method:'post', action:url("/course/#{@course[:id]}/assessments")}
-  - if group_product_manager?(@course)
+  - if can_manage_course_assessments?(@course)
     .form-group
       %label{for: 'assessment_type'}=t(:Assessment_type)
       %select.form-control{id: 'assessment_type', name: 'assessment_type'}

@@ -23,17 +23,19 @@ get '/user/:user_id' do |user_id|
 
   # Debo reemplazar por las elecciones de acuerdo a equipo
 
-  @have_permit = auth_to("user_admin") or is_session_user(@usuario.id)
+  user_admin = auth_to('user_admin')
+  own_profile = user_id.to_i == session['user_id']
+  @have_permit = Coeval::ControllersPermits.can_edit_profile_field?(:name, user_admin: user_admin, own_profile: own_profile)
 
 
   @select_role=get_xeditable_select(Hash[Role.map{ |r| [r[:id], r[:id]] }],'/user/edit/role_id','select_role')
-  @select_role.active=false if(!auth_to("user_admin") or user_id.to_i==session['user_id'])
+  @select_role.active=false unless Coeval::ControllersPermits.can_edit_profile_field?(:role, user_admin: user_admin, own_profile: own_profile)
 
   @select_active_user=get_xeditable_select_bool('/user/edit/active','select_active')
-  @select_active_user.active=false if(!auth_to("user_admin") or user_id.to_i==session['user_id'])
+  @select_active_user.active=false unless Coeval::ControllersPermits.can_edit_profile_field?(:active, user_admin: user_admin, own_profile: own_profile)
 
   @select_language=get_xeditable_select(available_locales_hash, '/user/edit/language','select_language')
-  @select_language.active=false if(!auth_to("user_admin") and user_id.to_i!=session['user_id'])
+  @select_language.active=false unless Coeval::ControllersPermits.can_edit_profile_field?(:language, user_admin: user_admin, own_profile: own_profile)
 
   haml :user, escape_html: false
 end

@@ -81,7 +81,7 @@ class UserDashboardInfo
     submissions = products.product_metadata
     submitted_teams = submissions.keys
     reviewed_teams = products.reviews.where(reviewer_id: user[:id]).select_map(:team_id)
-    open = assessment[:active] && assessment.course[:active] && assessment.moment_to_evaluate?
+    open = assessment[:active] && assessment.course[:active] && assessment.evaluation_moment?
     voting_open = open && products.all_products_submitted?(submitted_teams)
     completed_targets = peer_targets.empty? ? {} : products.targets_meeting_vote_minimum(own_teams)
     minimum_met_ids = peer_targets.select do |team_id|
@@ -205,7 +205,7 @@ class UserDashboardInfo
 
   def open_assessments(assessments, now)
     assessments.all.select do |assessment|
-      assessment.moment_to_evaluate?(now) || assessment.feedback_moment?(now)
+      assessment.evaluation_moment?(now) || assessment.feedback_moment?(now)
     end
   end
 

@@ -28,7 +28,7 @@
   %p
     %em=t(:No_students)
 - else
-  - show_previews = group_product_manager?(@assessment.course)
+  - show_previews = can_manage_course_assessments?(@assessment.course)
   - available_teams = @teams_for_assignment.reject { |team| @teams_with_votes.include?(team.id) }
   %form{method:'post', action:url("/assessment/#{@assessment[:id]}/student_teams")}
     %table.table
@@ -48,7 +48,7 @@
               %input{type:'checkbox', name:'student_ids[]', value:student.id, checked: locked, disabled: locked, aria: {label: student[:name]}}
             %td
               &=student[:name]
-              - if show_previews && assigned_team_id && !locked
+              - if Coeval::ControllersPermits.can_remove_team_student?(course_manager: show_previews, team_id: assigned_team_id, locked_team_ids: @teams_with_votes)
                 != partial(:remove_student_button, locals: {action: url("/assessment/#{@assessment.id}/teams/#{assigned_team_id}/students/#{student.id}/remove"), message: t(:Confirm_remove_student_from_team, student: student[:name]), return_to: nil})
             %td
               - if assigned_team_id

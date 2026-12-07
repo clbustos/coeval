@@ -50,9 +50,15 @@ get '/course/:id' do |id|
   student_access=auth_to('assessment_evaluate') && !auth_to('course_view')
   halt 403 unless system_administrator || lead_teacher || assigned_as_assistant || student_access
   @assistant_course_access=!assigned_as_assistant.nil? && !lead_teacher
-  @assistant_course_monitor=@assistant_course_access && auth_to('course_assistant_monitor')
-  @course_management_access=auth_to('course_admin') && !@assistant_course_access
-  @assessment_management_access=auth_to('assessment_admin') && !@assistant_course_access
+  @assistant_course_monitor = Coeval::ControllersPermits.assistant_can_monitor_course?(
+    course_assistant: @assistant_course_access, authorized: method(:auth_to)
+  )
+  @course_management_access = Coeval::ControllersPermits.can_manage_course?(
+    course_admin: auth_to('course_admin'), course_assistant: @assistant_course_access
+  )
+  @assessment_management_access = Coeval::ControllersPermits.can_manage_assessments_on_course_page?(
+    assessment_admin: auth_to('assessment_admin'), course_assistant: @assistant_course_access
+  )
   if @assistant_course_access
     halt 403 unless @course[:active]
   end
@@ -185,7 +191,7 @@ post '/course/:id/assessments' do |id|
   end
 
   product_assessment = params['assessment_type'] == 'product'
-  halt 403 if product_assessment && !group_product_manager?(@course)
+  halt 403 if product_assessment && !can_manage_course_assessments?(@course)
   product_options = product_assessment ? group_product_options : {}
 
   now=Time.now

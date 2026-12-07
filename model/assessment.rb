@@ -79,16 +79,10 @@ class Assessment < Sequel::Model
   def teams
     Team.where(:assessment_id=>self[:id])
   end
-  def moment_to_evaluate?(now = Time.now)
+  def evaluation_moment?(now = Time.now)
     correct_start=self[:start_time_evaluation].nil? || self[:start_time_evaluation]<=now
     correct_end=self[:end_time_evaluation].nil? || self[:end_time_evaluation]>now
-
     correct_start and correct_end
-  end
-  def periods_ended?(now = Time.now)
-    evaluation_end = self[:end_time_evaluation]
-    feedback_end = self[:end_time_feedback]
-    evaluation_end && feedback_end && evaluation_end <= now && feedback_end < now
   end
 
   def feedback_moment?(now = Time.now)
@@ -99,6 +93,11 @@ class Assessment < Sequel::Model
   end
 
 
+  def periods_ended?(now = Time.now)
+    evaluation_end = self[:end_time_evaluation]
+    feedback_end = self[:end_time_feedback]
+    evaluation_end && feedback_end && evaluation_end <= now && feedback_end < now
+  end
 
 
   def open_ended_responses(extra_criteria= { })
@@ -131,25 +130,30 @@ ORDER BY student_to, criterion_id) AS t GROUP BY student_id ", self[:id]]
 
   # For each team, retrieve the completion rate of their members
   def teams_completation_rate
-    $db["SELECT t.id as team_id, t.name as team_name, u.name as teacher_name,
-COUNT(DISTINCT(st.student_id)) as n_students,
-COUNT(DISTINCT(arr.ass_id)) as n_responses,
-AVG(CASE WHEN arr.ass_id IS NULL THEN NULL WHEN arr.saved = 1 THEN 1 ELSE 0 END)*100 AS perc_complete,
-AVG(CASE
+    $db["SELECT
+  t.id AS team_id,
+  t.name AS team_name,
+  u.name AS teacher_name,
+  COUNT(DISTINCT arr.student_from) AS n_students,
+  COUNT(DISTINCT arr.ass_id) AS n_responses,
+  AVG(CASE
+        WHEN arr.student_from IS NULL THEN NULL
+        WHEN arr.saved = 1 THEN 1.0
+        ELSE 0.0
+      END) * 100 AS perc_complete,
+  AVG(CASE
         WHEN arr.criterion_type = 'open_ended' THEN NULL
-        ELSE (arr.response_value-arr.min_points)/(arr.max_points-arr.min_points)
-    END) AS response_avg_partial,
-AVG(CASE
+        ELSE (arr.response_value - arr.min_points) / (arr.max_points - arr.min_points)
+      END) AS response_avg_partial,
+  AVG(CASE
         WHEN arr.ass_id IS NULL OR arr.criterion_type = 'open_ended' THEN NULL
         WHEN arr.response_value IS NULL THEN 0
-        ELSE (arr.response_value-arr.min_points)/(arr.max_points-arr.min_points)
-    END) AS response_avg
-
+        ELSE (arr.response_value - arr.min_points) / (arr.max_points - arr.min_points)
+      END) AS response_avg
 FROM teams t
-INNER JOIN users u ON u.id=t.teacher_id
-LEFT JOIN student_teams st ON st.team_id=t.id
-LEFT JOIN assessments_results_raw arr ON arr.team_id=t.id
-WHERE t.assessment_id=?
+INNER JOIN users u ON u.id = t.teacher_id
+LEFT JOIN assessments_results_raw arr ON arr.team_id = t.id
+WHERE t.assessment_id = ?
 GROUP BY t.id, t.name, u.name
 ORDER BY t.name", self[:id]].to_hash(:team_id)
 

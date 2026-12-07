@@ -1,0 +1,50 @@
+- labels = {delivery: :Product_progress_deliveries, student: :Product_progress_student_reviews, teacher: :Product_progress_teacher_reviews, external: :Product_progress_external_reviews}
+%dl#product-progress-summary
+  - labels.each do |role, label|
+    - indicator = progress.fetch(role)
+    %dt=t(label)
+    %dd
+      %span.product-progress-count=t(:Product_progress_count, completed: indicator[:completed], total: indicator[:total])
+      .product-progress-squares
+        - indicator[:entries].each_with_index do |entry, index|
+          - modal_id = "product-progress-#{role}-#{index}"
+          - count = t(:Product_progress_count, completed: entry[:completed], total: entry[:assigned])
+          - state = entry[:completed].zero? ? 'danger' : (entry[:completed] == entry[:assigned] ? 'success' : 'warning')
+          - description = "#{entry[:name]} · #{count}"
+          %button.btn.btn-xs.product-progress-square{type: 'button', class: "btn-#{state}", title: description, data: {toggle: 'modal', target: "##{modal_id}"}, aria: {label: description, controls: modal_id, haspopup: 'dialog'}}
+            - if state == 'warning'
+              = "#{(100.0 * entry[:completed] / entry[:assigned]).round(1)}%"
+            - else
+              %span.glyphicon{class: state == 'success' ? 'glyphicon-ok' : 'glyphicon-minus', aria: {hidden: true}}
+%p
+  %a.btn.btn-default{href: url("/assessment/#{assessment.id}/products")}=t(:Detailed_progress)
+
+- labels.each do |role, label|
+  - progress.fetch(role)[:entries].each_with_index do |entry, index|
+    - modal_id = "product-progress-#{role}-#{index}"
+    .modal.fade{id: modal_id, tabindex: '-1', role: 'dialog', aria: {labelledby: "#{modal_id}-title"}}
+      .modal-dialog{role: 'document'}
+        .modal-content
+          .modal-header
+            %h4.modal-title{id: "#{modal_id}-title"}&=entry[:name]
+          .modal-body
+            %p
+              %strong=t(label)
+              =t(:Product_progress_count, completed: entry[:completed], total: entry[:assigned])
+            - if role == :delivery
+              %p=t(entry[:completed].positive? ? :Group_product_submitted : :Product_progress_delivery_pending)
+            - elsif entry[:targets].empty?
+              %p=t(:Product_progress_no_assignments)
+            - else
+              %table.table
+                %thead
+                  %tr
+                    %th{scope: 'col'}=t(:Team)
+                    %th{scope: 'col'}=t(:Progress)
+                %tbody
+                  - entry[:targets].each do |target|
+                    %tr
+                      %th{scope: 'row'}&=target[:name]
+                      %td=t(:Product_progress_count, completed: target[:completed], total: target[:assigned])
+          .modal-footer
+            %button.btn.btn-default{type: 'button', data: {dismiss: 'modal'}}=t(:Product_progress_close)

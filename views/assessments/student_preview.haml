@@ -6,7 +6,7 @@
   %p=t(:Student_view_unavailable)
 - elsif @preview_section == 'survey'
   != partial(:assessment_schedule, locals: {assessment: @assessment, fields: [:start_time_evaluation, :end_time_evaluation]})
-  - if @assessment.moment_to_evaluate?
+  - if @assessment.evaluation_moment?
     != partial(:students_to_evaluate, locals: {user: @preview_student, assessment: @assessment})
   - else
     %p=t(:No_time_to_evaluate)

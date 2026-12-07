@@ -6,9 +6,16 @@
 # See LICENSE file for more information
 
 
+require_relative '../lib/coeval/excel_export'
+
 # @!group Assessments
 
 helpers do
+  def can_manage_course_assessments?(course)
+    user = User[session['user_id']] if session['user']
+    Coeval::ControllersPermits.can_manage_course_assessments?(course, user, authorized: method(:auth_to))
+  end
+
   def assessment_criterion_orders
     submitted = params.fetch('criterion', {})
     halt 422, t(:Assessment_criteria_invalid) unless submitted.is_a?(Hash)
@@ -59,28 +66,11 @@ def halt_invalid_assessment_datetime_order(values)
   redirect back
 end
 
-def excel_percentage_from_proportion(value)
-  return '--' if value.nil?
-
-  (value*100.0).to_i
-end
-
-def excel_grade(grading_system, value)
-  grading_system.grade(value) || '--'
-end
-
-def assistant_team_ids_for(assessment, user_id)
-  assigned=AssistantTeacher[course_id:assessment[:course_id], teacher_id:user_id]
-  return [] unless assigned && assessment.course[:active]
-
-  Team.where(assessment_id:assessment[:id], teacher_id:user_id).map(:id)
-end
-
 def assistant_visible_team_ids_for(assessment, user_id)
-  return [] unless assistant_can_access_assessment?(assessment, user_id)
-  return assessment.teams.map(:id) if auth_to('course_assistant_monitor')
-
-  assistant_team_ids_for(assessment, user_id)
+  Coeval::ControllersPermits.assistant_visible_team_ids_for(
+    assessment, user_id, eligible: assistant_can_access_assessment?(assessment, user_id),
+    authorized: method(:auth_to)
+  )
 end
 
 def assistant_can_access_assessment?(assessment, user_id)
@@ -94,7 +84,7 @@ end
 
 
 def student_for_assessment_preview(assessment, student_id)
-  manager = group_product_manager?(assessment.course)
+  manager = can_manage_course_assessments?(assessment.course)
   assistant_teams = assistant_visible_team_ids_for(assessment, session['user_id'])
   halt 403 unless manager || (!assessment[:product_assessment] && assistant_teams.any?)
 
@@ -139,7 +129,7 @@ get '/assessment/:id/delete' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
 
@@ -152,7 +142,7 @@ post '/assessment/:id/delete' do |id|
   assessment_id=params['assessment_id']
   @assessment=Assessment[assessment_id]
   raise Coeval::NoAssessmentIdError, assessment_id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   course_id=@assessment[:course_id]
@@ -165,6 +155,46 @@ post '/assessment/:id/delete' do |id|
 end
 
 
+def prepare_group_product_assessment_view(course, may_view)
+  @staff_product_overview = Coeval::ControllersPermits.staff_product_overview?(
+    course, @user, course_assistant: @assistant_assessment_access
+  )
+  halt 403 unless may_view || @staff_product_overview
+
+  @can_manage_group_products = can_manage_course_assessments?(course)
+  @product_participant_view = !(@staff_product_overview || @can_manage_group_products)
+  if @product_participant_view
+    prepare_group_products_page(@assessment.id)
+    return
+  end
+  validate_assessment_assistant_access!
+
+  products = Coeval::GroupProducts.new(@assessment)
+  @staff_delivered_ids = products.products.select_map(:team_id)
+  @product_progress = products.progress_summary(@staff_delivered_ids) if @can_manage_group_products
+  return unless @staff_product_overview
+
+  @staff_product_teams = products.teams
+  @staff_reviewed_ids = products.reviews.where(reviewer_id: @user.id, staff_review: true).select_map(:team_id)
+  @staff_review_open = course[:active] && @assessment[:active] && @assessment.evaluation_moment?
+end
+
+def prepare_peer_assessment_view(may_view)
+  halt 403 unless may_view
+  validate_assessment_assistant_access!
+
+  @gs = Coeval::GradingSystem.new(@assessment)
+  @teams_summary = @assessment.teams_completation_rate
+  if @assistant_assessment_access
+    @assistant_assigned_team_ids = assistant_visible_team_ids_for(@assessment, @user.id)
+    @teams_summary.select! { |team_id, _team_data| @assistant_assigned_team_ids.include?(team_id) }
+  end
+end
+
+def validate_assessment_assistant_access!
+  halt 403 if @assistant_assessment_access && !assistant_can_access_assessment?(@assessment, @user.id)
+end
+
 get '/assessment/:id/?' do |id|
   @user = User[session['user_id']] if session['user']
   may_view = auth_to('assessment_view') || auth_to('assessment_evaluate')
@@ -174,33 +204,23 @@ get '/assessment/:id/?' do |id|
   raise Coeval::NoAssessmentIdError, id unless @assessment
   course = @assessment.course
   @assistant_assessment_access = course_assistant_for_assessment?(@assessment, @user.id)
-  @staff_product_overview = @assessment[:product_assessment] &&
-    (course[:teacher_id] == @user.id || @assistant_assessment_access)
-  halt 403 unless may_view || @staff_product_overview
 
-  if @assessment[:product_assessment] && !@staff_product_overview && !group_product_manager?(course)
-    redirect url("/assessment/#{id}/products")
-  end
-  if @assistant_assessment_access
-    halt 403 unless assistant_can_access_assessment?(@assessment, @user.id)
-  end
-  if @staff_product_overview
-    products = Coeval::GroupProducts.new(@assessment)
-    @staff_product_teams = products.teams
-    @staff_delivered_ids = products.products.select_map(:team_id)
-    @staff_reviewed_ids = products.reviews.where(reviewer_id: @user.id, staff_review: true).select_map(:team_id)
-    @staff_review_open = course[:active] && @assessment[:active] && @assessment.moment_to_evaluate?
-  end
-  @gs=Coeval::GradingSystem.new(@assessment)
-  @teams_summary = @assessment[:product_assessment] ? {} : @assessment.teams_completation_rate
-  if @assistant_assessment_access
-    @assistant_assigned_team_ids=assistant_visible_team_ids_for(@assessment, session['user_id'])
-    @teams_summary.select! {|team_id, _team_data| @assistant_assigned_team_ids.include?(team_id)}
-  end
-  if auth_to('assessment_admin')
+  template = if @assessment[:product_assessment]
+               prepare_group_product_assessment_view(course, may_view)
+               :'assessments/group_product_view'
+             else
+               prepare_peer_assessment_view(may_view)
+               :'assessments/peer_view'
+             end
+
+  @can_edit_assessment = Coeval::ControllersPermits.can_edit_assessment?(
+    assessment_admin: auth_to('assessment_admin'), course_assistant: @assistant_assessment_access,
+    product_assessment: @assessment[:product_assessment], product_manager: @can_manage_group_products
+  )
+  if !@product_participant_view && auth_to('assessment_admin')
     @course_students=@assessment.course.students.order(:name)
     @teams_for_assignment=@assessment.teams.order(:name).all
-    if group_product_manager?(course) && !@assistant_assessment_access
+    if can_manage_course_assessments?(course) && !@assistant_assessment_access
       source_ids = Team.select(:assessment_id).distinct
       @team_copy_sources = Assessment.where(course_id: course.id, id: source_ids)
                                      .exclude(id: @assessment.id).order(:name, :id).all
@@ -213,7 +233,7 @@ get '/assessment/:id/?' do |id|
                       .all
                       .inject({}) {|ac,row| ac[row[:student_id]]=row[:team_id]; ac}
   end
-  haml "assessments/view".to_sym, escape_html: false
+  haml template, escape_html: false
 end
 
 get '/assessment/:id/preview' do |id|
@@ -235,7 +255,7 @@ get '/assessment/:id/teacher_assignation' do |id|
   halt 403 unless auth_to('assessment_admin')
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   @teams=@assessment.teams.order(:name)
@@ -249,7 +269,7 @@ post '/assessment/:id/teacher_assignation' do |id|
   halt 403 unless auth_to('assessment_admin')
   assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless assessment
-  halt 403 if assessment[:product_assessment] && !group_product_manager?(assessment.course)
+  halt 403 if assessment[:product_assessment] && !can_manage_course_assessments?(assessment.course)
   halt 403 if course_assistant_for_assessment?(assessment, session['user_id'])
 
   team_ids=Array(params['team_ids']).map(&:to_i).uniq
@@ -278,7 +298,7 @@ post '/assessment/:id/teams' do |id|
   halt 403 unless auth_to('assessment_admin')
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   name=params['name'].to_s.strip
@@ -301,7 +321,7 @@ post '/assessment/:id/teams/copy' do |id|
   halt 403 unless auth_to('assessment_admin')
   validate_group_product_token!
   assessment = Assessment[id] || halt(404)
-  halt 403 unless group_product_manager?(assessment.course) &&
+  halt 403 unless can_manage_course_assessments?(assessment.course) &&
     !course_assistant_for_assessment?(assessment, session['user_id'])
 
   source_id = params['source_assessment_id'].to_i
@@ -336,7 +356,7 @@ post '/assessment/:id/student_teams' do |id|
   halt 403 unless auth_to('assessment_admin')
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
   team=Team[params['team_id']]
   raise Coeval::NoTeamIdError, params['team_id'] unless team
@@ -378,7 +398,7 @@ post '/assessment/:id/teams/:team_id/students/:student_id/remove' do |id, team_i
   halt 403 unless auth_to('assessment_admin')
   validate_group_product_token!
   assessment = Assessment[id] || halt(404)
-  halt 403 unless group_product_manager?(assessment.course)
+  halt 403 unless can_manage_course_assessments?(assessment.course)
 
   $db.transaction do
     assessment.lock!
@@ -402,66 +422,40 @@ get '/assessment/:id/edit' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
   haml "assessments/edit".to_sym, escape_html: false
 end
 
 get '/assessment/:id/export_excel' do |id|
-  require 'caxlsx'
+  assessment = Assessment[id]
+  raise Coeval::NoAssessmentIdError, id unless assessment
 
-  @user=User[session["user_id"]]
-  @assessment=Assessment[id]
-  raise Coeval::NoAssessmentIdError, id unless @assessment
-  assistant_team_ids=assistant_visible_team_ids_for(@assessment, session['user_id'])
-  course_assistant=course_assistant_for_assessment?(@assessment, session['user_id'])
-  halt 403 unless (auth_to('assessment_admin') && !course_assistant) || (auth_to('assessment_view') && assistant_team_ids.any?)
-  @gs=Coeval::GradingSystem.new(@assessment)
-  response_details=@assessment.response_detail_student
-  response_details=response_details.where(team_id:assistant_team_ids) if course_assistant || !auth_to('assessment_admin')
-  rds=response_details.all
-  teams=Team.where(:id=>rds.map {|v| v[:team_id]}.uniq).to_hash(:id, :name)
-  students=User.where(:id=>rds.map {|v| v[:student_id]}.uniq).to_hash(:id, :name)
-  @package = Axlsx::Package.new
-  wb = @package.workbook
-  @blue_cell = wb.styles.add_style  :fg_color => "0000FF", :sz => 12, :alignment => { :horizontal=> :center }
+  if assessment[:product_assessment]
+    halt 403 unless can_manage_course_assessments?(assessment.course)
+    stream = Coeval::ExcelExport.group_product_assessment(assessment)
+    attachment "resultados_productos_#{assessment.id}.xlsx"
+    headers 'Cache-Control' => 'private, no-store'
+  else
+    assistant_team_ids = assistant_visible_team_ids_for(assessment, session['user_id'])
+    course_assistant = course_assistant_for_assessment?(assessment, session['user_id'])
+    unrestricted = auth_to('assessment_admin') && !course_assistant
+    halt 403 unless unrestricted || (auth_to('assessment_view') && assistant_team_ids.any?)
 
-  wb.add_worksheet(:name => I18n::t("Results")) do |sheet|
-    sheet.add_row [I18n::t(:Team), I18n::t(:Student),
-                   I18n::t(:Response_count),
-                    I18n::t(:Completion),
-                   I18n::t(:Average_partial),
-                   I18n::t(:Average_total), I18n::t(:Grade_partial),I18n::t(:Grade_total) ],
-       :style=>[@blue_cell]*8
-    rds.each do |row|
-      # {:team_id=>1, :student_id=>2, :n_responses_total=>30, :avg_perc_complete=>0.1e3,
-      # :response_avg_partial_total=>0.9222222222222222, :response_avg_total=>0.9222222222222222}
-      sheet.add_row [teams[row[:team_id]],
-                     students[row[:student_id]],
-                     row[:n_responses_total],
-                     row[:avg_perc_complete].to_i,
-                     excel_percentage_from_proportion(row[:response_avg_partial_total]),
-                     excel_percentage_from_proportion(row[:response_avg_total]),
-                     excel_grade(@gs, row[:response_avg_partial_total]),
-                     excel_grade(@gs, row[:response_avg_total])
-                    ]
-    end
+    stream = Coeval::ExcelExport.peer_assessment(assessment, team_ids: unrestricted ? nil : assistant_team_ids)
+    headers 'Content-Disposition' => "attachment;filename=excel_result_#{assessment.id}.xlsx"
   end
 
-  headers["Content-Disposition"] = "attachment;filename=excel_result_#{@assessment.id}.xlsx"
   content_type 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-    @package.to_stream
-
-
+  stream
 end
-
 
 get '/assessment/:id/duplicate' do |id|
   halt 403 unless auth_to('assessment_admin')
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   now = Time.now
@@ -483,7 +477,7 @@ post '/assessment/:id/duplicate' do |id|
   original_assessment_id=params['origin_id']
   @assessment=Assessment[original_assessment_id]
   raise Coeval::NoAssessmentIdError, original_assessment_id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   orders = assessment_criterion_orders
@@ -538,7 +532,7 @@ post '/assessment/:id/edit' do |id|
   @user=User[session["user_id"]]
   @assessment=Assessment[id]
   raise Coeval::NoAssessmentIdError, id unless @assessment
-  halt 403 if @assessment[:product_assessment] && !group_product_manager?(@assessment.course)
+  halt 403 if @assessment[:product_assessment] && !can_manage_course_assessments?(@assessment.course)
   halt 403 if course_assistant_for_assessment?(@assessment, session['user_id'])
 
   datetime_values=assessment_datetime_values(params)
@@ -648,7 +642,7 @@ get '/assessment/:id/from/:student_from/to/:student_to' do |id, student_from_id,
   else
     halt 403 unless auth_to('assessment_evaluate') && is_session_user(student_from_id)
   end
-  halt 403 unless @assessment.moment_to_evaluate?
+  halt 403 unless @assessment.evaluation_moment?
   @student_from=User[student_from_id]
   raise Coeval::NoUserIdError, student_from_id if !@student_from
   @student_to=User[student_to_id]
@@ -673,7 +667,7 @@ post '/assessment/receive_response' do
   @assessment=Assessment[params["assessment_id"]]
   raise Coeval::NoAssessmentIdError, params["assessment_id"] if !@assessment
   halt 404 if @assessment[:product_assessment]
-  halt 403 unless @assessment.moment_to_evaluate?
+  halt 403 unless @assessment.evaluation_moment?
   @student_from=User[params["student_from"]]
   raise Coeval::NoUserIdError, params["student_from"] if !@student_from
   @student_to=User[params["student_to"]]
@@ -685,7 +679,7 @@ post '/assessment/receive_response' do
 
   incomplete = $db.transaction do
     @assessment.lock!
-    halt 403 unless @assessment.moment_to_evaluate?
+    halt 403 unless @assessment.evaluation_moment?
     @cem = Coeval::CoevaluationManager.new(@assessment, @student_from, @student_to)
     unless @cem.valid?
       add_result(@cem.result)
@@ -716,8 +710,7 @@ end
 # Only the course lead with management permission or a system administrator.
 def can_manage_assessment_schedule?(assessment)
   user = User[session['user_id']]
-  user && (user[:role_id] == 'administrator' ||
-    (auth_to('course_admin') && assessment.course[:teacher_id] == user[:id]))
+  Coeval::ControllersPermits.can_manage_assessment_schedule?(assessment, user, authorized: method(:auth_to))
 end
 
 post '/assessment/:id/schedule/:action' do |id, action|

@@ -251,6 +251,14 @@ en:
   Product_progress_by_evaluator: Progress by evaluator
   Product_results_by_group: Results by group
   Product_progress_by_group: Review progress by group
+  Product_progress_deliveries: Group submissions
+  Product_progress_student_reviews: Student reviews
+  Product_progress_teacher_reviews: Teacher reviews
+  Product_progress_external_reviews: External reviews
+  Product_progress_count: "%{completed} of %{total}"
+  Product_progress_delivery_pending: Submission pending
+  Product_progress_no_assignments: No reviews assigned
+  Product_progress_close: Close
   Product_weighted_average: Weighted average
   Group_product_results: Product assessment results
   Group_product_preview_notice: Preview with sample data. Controls are disabled.
@@ -490,3 +498,12 @@ en:
   Close_feedback: Close feedback
   Assessment_schedule_actions: Manage assessment dates
   Assessment_schedule_updated: Assessment dates updated
+  Schedule_operations: Schedule operations
+  Assessment_administration: Assessment administration
+  Teams_status: Teams status
+  Edit_teams: Edit teams
+  no_students_to_evaluate: No students to evaluate
+  Admin_teams: Administrate teams
+  Progress: Progreso
+  Detailed_progress: Detailed progress
+  Evaluate_teams: Evaluate teams

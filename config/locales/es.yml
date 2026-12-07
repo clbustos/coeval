@@ -254,6 +254,14 @@ es:
   Product_progress_by_evaluator: Avance por evaluador
   Product_results_by_group: Resultados por grupo
   Product_progress_by_group: Avance por grupo
+  Product_progress_deliveries: Grupos que entregaron
+  Product_progress_student_reviews: Evaluaciones de estudiantes
+  Product_progress_teacher_reviews: Evaluaciones de docentes
+  Product_progress_external_reviews: Evaluaciones externas
+  Product_progress_count: "%{completed} de %{total}"
+  Product_progress_delivery_pending: Entrega pendiente
+  Product_progress_no_assignments: Sin evaluaciones asignadas
+  Product_progress_close: Cerrar
   Product_weighted_average: Promedio ponderado
   Group_product_results: Resultados de la evaluación de productos
   Group_product_preview_notice: Vista previa con datos de ejemplo. Los controles están deshabilitados.
@@ -496,3 +504,12 @@ es:
   Close_feedback: Cerrar feedback
   Assessment_schedule_actions: Gestionar fechas de la coevaluación
   Assessment_schedule_updated: Fechas de la coevaluación actualizadas
+  Schedule_operations: Operaciones de planificación
+  Assessment_administration: Administración de la evaluación
+  Teams_status: Estado de los equipos
+  Edit_teams: Editar equipos
+  no_students_to_evaluate: Sin estudiantes por evaluar
+  Admin_teams: Administrar equipos
+  Progress: Progreso
+  Detailed_progress: Progreso detallado
+  Evaluate_teams: Evaluar equipos

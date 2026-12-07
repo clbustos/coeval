@@ -1,4 +1,3 @@
-%span=t(:Preview)
 .btn-group{role: 'group', aria: {label: t(:Preview)}}
   - %w[student external teacher].each do |role|
     %a.btn.btn-default{href: url("/assessment/#{assessment.id}/products/preview/#{role}"), aria: {current: ('page' if @product_preview_role == role)}}=t("group_product_preview_roles.#{role}")

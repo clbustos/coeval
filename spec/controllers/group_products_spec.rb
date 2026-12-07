@@ -43,6 +43,63 @@ RSpec.describe 'Group product assessments' do
     end
   end
 
+  it 'summarizes submissions and progress against required reviews for each role' do
+    teacher = @scenario.fetch(:teacher)
+    outside = create_user(login: 'outside', role_id: 'external_evaluator')
+    invitation_id = $db[:external_evaluator_invitations].insert(
+      course_id: @course.id, user_id: outside.id, name: outside.name, email: outside[:email], accepted_at: Time.now
+    )
+    [@source_team, @target_team].each do |team|
+      $db[:external_product_assignments].insert(invitation_id: invitation_id, team_id: team.id)
+      $db[:group_products].insert(team_id: team.id, external_url: 'https://example.test/video', submitted_at: Time.now)
+    end
+    products = Coeval::GroupProducts.new(@assessment)
+    answers = { 'criterion_1' => '5', 'feedback' => 'Good work' }
+    products.save_review(team_id: @target_team.id, reviewer_id: @scenario[:student].id,
+      source_team_id: @source_team.id, staff_review: false, answers: answers)
+    products.save_review(team_id: @target_team.id, reviewer_id: teacher.id,
+      source_team_id: nil, staff_review: true, answers: answers)
+    products.save_review(team_id: @target_team.id, reviewer_id: outside.id,
+      source_team_id: nil, staff_review: false, answers: answers)
+
+    login_as(teacher)
+    get "/assessment/#{@assessment.id}"
+    expect(last_response).to be_ok
+    page = Nokogiri::HTML(last_response.body)
+    summary = page.at_css('#product-progress-summary')
+    expect(summary.css('.product-progress-count').map(&:text)).to eq(['2 of 2', '1 of 3', '1 of 2', '1 of 2'])
+    expect(summary.next_element.at_css('a')['href']).to eq(@base)
+
+    delivery, students, teachers, external = summary.css('dd').map { |row| row.css('button') }
+    expect(delivery.map { |button| button['class'] }).to all(include('btn-success'))
+    expect(students.first['class']).to include('btn-warning')
+    expect(students.first.text.strip).to eq('50.0%')
+    expect(students.last['class']).to include('btn-danger')
+    expect(teachers.first.text.strip).to eq('50.0%')
+    expect(external.first.text.strip).to eq('50.0%')
+
+    [*delivery, *students, *teachers, *external].each do |button|
+      expect(button['data-toggle']).to eq('modal')
+      expect(page.at_css(button['data-target'])['role']).to eq('dialog')
+    end
+    student_modal = page.at_css(students.first['data-target'])
+    expect(student_modal.at_css('.modal-title').text).to eq(@source_team.name)
+    expect(student_modal.css('tbody th, tbody td').map(&:text)).to eq([@target_team.name, '1 of 2'])
+    external_modal = page.at_css(external.first['data-target'])
+    expect(external_modal.at_css('.modal-title').text).to eq(outside.name)
+    expect(external_modal.css('tbody td').map(&:text)).to contain_exactly('0 of 1', '1 of 1')
+  end
+
+  it 'opens the student product workflow directly from the assessment URL' do
+    login_as(@scenario.fetch(:student))
+    get "/assessment/#{@assessment.id}"
+
+    expect(last_response).to be_ok
+    page = Nokogiri::HTML(last_response.body)
+    expect(page.at_css("form[action='#{@base}/#{@source_team.id}/submit']")).not_to be_nil
+    expect(page.at_css('#assessment-teams, #staff-product-reviews')).to be_nil
+  end
+
   it 'creates a product assessment with the configured minimum and self-evaluation' do
     login_as(@scenario.fetch(:teacher))
     get "/course/#{@course.id}/assessment/new"
@@ -59,12 +116,6 @@ RSpec.describe 'Group product assessments' do
     expect(Coeval::GroupProducts.weights(created)).to eq(student: 60, teacher: 25.5, external: 14.5)
     follow_redirect!
     page = Nokogiri::HTML(last_response.body)
-    expect(page.css('details > summary').map { |summary| summary.text.strip }).to eq(
-      ['Assessment details', 'Complete team reviews', 'Teams', 'Progress and results']
-    )
-    expect(page.at_css("a[href='/assessment/#{created.id}/products?task=assignments']").text)
-      .to eq('Assign external reviewers to groups')
-    expect(page.at_css("a[href='/assessment/#{created.id}/products#product-results']")).not_to be_nil
 
     get "/assessment/#{created.id}/edit"
     edit_form = Nokogiri::HTML(last_response.body)
@@ -438,6 +489,10 @@ RSpec.describe 'Group product assessments' do
     invitation = $db[:external_evaluator_invitations][user_id: account.id]
 
     login_as(@scenario.fetch(:teacher))
+    get @base
+    expect(last_response).to be_ok
+    expect(Nokogiri::HTML(last_response.body).css("form[action='#{@base}/assignments']")).to be_empty
+
     assignments_path = "#{@base}?task=assignments"
     token = token_from_page(assignments_path)
     assignments_page = Nokogiri::HTML(last_response.body)
@@ -743,7 +798,14 @@ RSpec.describe 'Group product assessments' do
     expect(page.at_css('form[action$="/review"]')).to be_nil
     headings = page.css('h2').map { |heading| heading.text.strip }
     expect(headings.first(3)).to eq(['Review progress by group', 'Progress by evaluator', 'Product assessment results'])
-    export_path = page.at_css('#product-results a[href$=".xlsx"]')['href']
+    export_path = "/assessment/#{@assessment.id}/export_excel"
+    overview_path = "/assessment/#{@assessment.id}"
+    expect(page.css("a[href='#{export_path}'], a[href='#{overview_path}/edit']")).to be_empty
+    expect(page.css("a[href^='#{@base}/preview/'], a[href='#{@base}/feedback/preview']")).to be_empty
+    get overview_path
+    overview = Nokogiri::HTML(last_response.body)
+    expect(overview.at_css("a[href='#{export_path}']")).not_to be_nil
+
     get export_path
     expect(last_response).to be_ok
     expect(last_response.headers['Content-Disposition']).to include('resultados_productos_', '.xlsx')

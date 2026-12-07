@@ -32,7 +32,7 @@
 
 
 
-- if group_product_manager?(@course)
+- if can_manage_course_assessments?(@course)
   %p
     %a.btn.btn-default{href: url("/course/#{@course[:id]}/external-evaluators")} Evaluadores externos
 
@@ -60,7 +60,7 @@
   %p
     %em=t(:No_assessments)
 
-- can_remove_team_members = @assessment_management_access && group_product_manager?(@course)
+- can_remove_team_members = @assessment_management_access && can_manage_course_assessments?(@course)
 - if auth_to("course_view")
   - unless @assistant_course_access && !@assistant_course_monitor
     %h3=t(:Students)
@@ -69,7 +69,7 @@
       -@students.each do |student|
         %li
           &=student[:name]
-          - if @course_management_access && !@students_with_locked_teams.include?(student.id)
+          - if Coeval::ControllersPermits.can_remove_course_student?(course_manager: @course_management_access, student_id: student.id, locked_student_ids: @students_with_locked_teams)
             != partial(:remove_student_button, locals: {action: url("/course/#{@course.id}/student_courses/#{student.id}/remove"), message: t(:Confirm_remove_student_from_course, student: student[:name]), return_to: nil})
   %h3=t(:Students_groups)
   - if @course_assessments.any?
@@ -101,7 +101,7 @@
                           =student[:name]
                         - else
                           %a{:href=>url("/team/#{team_data[:team][:id]}/student/#{student[:id]}")}=student[:name]
-                        - if can_remove_team_members && !@locked_team_ids.include?(team_data[:team].id)
+                        - if Coeval::ControllersPermits.can_remove_team_student?(course_manager: can_remove_team_members, team_id: team_data[:team].id, locked_team_ids: @locked_team_ids)
                           != partial(:remove_student_button, locals: {action: url("/assessment/#{assessment.id}/teams/#{team_data[:team].id}/students/#{student.id}/remove"), message: t(:Confirm_remove_student_from_team, student: student[:name]), return_to: 'course'})
                 - else
                   %p

@@ -689,3 +689,27 @@ div.lista-etapas {
 .criterion-options:has(input[type="radio"]:checked) > .criterion-title {
   color: #23733b;
 }
+
+#product-progress-summary dd,
+.product-progress-squares {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+#product-progress-summary dd {
+  column-gap: 12px;
+  margin-bottom: 8px;
+}
+
+.product-progress-square {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border-radius: 3px;
+}
+
+.product-progress-square.btn-warning {
+  color: #241600;
+}

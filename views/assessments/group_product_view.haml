@@ -1,0 +1,55 @@
+- if @product_participant_view
+  != haml(:'group_products/view', layout: false, escape_html: true)
+- else
+  .heading=t_assessment_title(@assessment[:name],:View)
+  %ul.breadcrumb
+    %li
+      %a{:href=>url("/courses")}=t(:Courses)
+    %li
+      %a{:href=>url("/course/#{@assessment[:course_id]}")}=@assessment.course_name
+    %li.active=@assessment[:name]
+
+  != partial('assessments/technical_details', locals: {can_edit_assessment: @can_edit_assessment})
+
+  != partial(:assessment_schedule_buttons, locals: {assessment: @assessment})
+
+  - if @can_manage_group_products
+    %h3=t(:Preview)
+    != partial('group_products/preview_buttons', locals: {assessment: @assessment})
+    %h3=t(:Assessment_administration)
+    .form-group
+      .btn-group{role: 'group'}
+        %a.btn.btn-default{href: url("/assessment/#{@assessment.id}/edit")}=t(:Edit)
+        %a.btn.btn-default{href: url("/assessment/#{@assessment.id}/duplicate")}=t(:Duplicate)
+        %a.btn.btn-warning{href: url("/assessment/#{@assessment.id}/delete")}=t(:Delete)
+        %a.btn.btn-default{href: url("/assessment/#{@assessment.id}/export_excel")}=t(:Export_to_Excel)
+
+
+  - if @can_manage_group_products
+    %h3=t(:Progress)
+    != partial('group_products/progress_summary', locals: {progress: @product_progress, assessment: @assessment})
+
+    %h3=t(:Admin_teams)
+    - product_path = ""
+    .btn-group{role: 'group'}
+      %a.btn.btn-default{href: url("#{product_path}?task=assignments")}=t(:Assign_external_reviewers)
+      %a.btn.btn-default{href: url("/assessment/#{@assessment.id}/teacher_assignation")}=t(:Assign_teams_to_teacher)
+    %details.form-group#assessment-teams{open: params['teams'] == 'open'}
+      %summary.btn.btn-default=t(:Edit_teams)
+      - if @teams_for_assignment.any?
+        %ul
+          - @teams_for_assignment.each do |team|
+            %li
+              %a{href: url("/team/#{team.id}")}&=team[:name]
+      != partial('assessments/team_forms')
+
+
+
+  - if auth_to('assessment_admin') && @can_manage_group_products
+    != partial(:remove_student_modal)
+
+  - if @staff_product_overview
+    %h3=t(:Evaluate_teams)
+    %details.form-group
+      %summary.btn.btn-default=t(:Fill_team_assessments)
+      != partial('group_products/review_list', locals: {teams: @staff_product_teams, reviewed_ids: @staff_reviewed_ids, minimum_met_ids: [], delivered_ids: @staff_delivered_ids, review_open: @staff_review_open, self_ids: [], waiting_ids: [], base: "/assessment/#{@assessment.id}/products", from_dashboard: false, table_id: 'staff-product-reviews'})

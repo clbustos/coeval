@@ -30,7 +30,7 @@
       .row
         .col-md-10
           != partial(:assessment_schedule, locals: {assessment: assessment, fields: [:start_time_evaluation, :end_time_evaluation]})
-          - if !assessment.moment_to_evaluate?
+          - if !assessment.evaluation_moment?
             =t(:No_time_to_evaluate)
           - elsif !product
             != partial(:students_to_evaluate, locals: {user: user, assessment: assessment})

@@ -12,15 +12,12 @@
 
 %h3=t(:Completation_rate)
 
-- can_manage_team = group_product_manager?(@team.assessment.course)
-- can_remove_members = can_manage_team && Team.ids_with_votes([@team.id]).empty?
-- show_previews = can_manage_team || (!@team.assessment[:product_assessment] && assistant_visible_team_ids_for(@team.assessment, session['user_id']).include?(@team.id))
 %table.table
   %thead
     %th=t(:Student)
     %th=t(:Responses)
     %th=t(:Completion)
-    - if show_previews
+    - if @show_student_previews
       %th=t(:Preview)
   %tbody
   - mcr=@team.members_completation_rate
@@ -29,11 +26,11 @@
     %tr
       %td
         &=member_data[:student_name]
-        - if can_remove_members
+        - if @can_remove_members
           != partial(:remove_student_button, locals: {action: url("/assessment/#{@team.assessment_id}/teams/#{@team.id}/students/#{student_id}/remove"), message: t(:Confirm_remove_student_from_team, student: member_data[:student_name]), return_to: 'team'})
       %td=member_data[:n_responses]
       %td=percent_from_proportion( member_data[:n_responses].to_f / n_members.to_f)
-      - if show_previews
+      - if @show_student_previews
         %td
           != partial(:student_preview_buttons, locals: {assessment: @team.assessment, student_id: student_id})
 %h3=t(:Responses_received)
@@ -99,5 +96,5 @@
 
 
 
-- if can_remove_members
+- if @can_remove_members
   != partial(:remove_student_modal)

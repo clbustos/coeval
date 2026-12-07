@@ -18,9 +18,8 @@
     %div{:class=>"list-group-item"}
       %span{:class=>"titulo"}=t(field)
       =@assessment.formatted_datetime(field)
-      - if can_edit_assessment
-        - if (field == :start_time_evaluation && @assessment.moment_to_evaluate?) || (field == :start_time_feedback && @assessment.feedback_moment?)
-          %span.badge=t(:Active)
+      - if (field == :start_time_evaluation && @assessment.evaluation_moment?) || (field == :start_time_feedback && @assessment.feedback_moment?)
+        %span.badge=t(:Active)
   %div{:class=>"list-group-item"}
     %span{:class=>"titulo"}=t(:Grade_system)
     =@assessment[:grade_system]
