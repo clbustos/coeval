@@ -296,6 +296,18 @@ pl:
   Confirm_remove_student_from_course: Usunąć ucznia %{student} z kursu? Spowoduje to również usunięcie go z grup w tym kursie oraz usunięcie powiązanych wersji roboczych.
   Confirm_remove_student_from_team: Usunąć ucznia %{student} z grupy w tej ocenie? Powiązane wersje robocze zostaną usunięte.
   Student_removed_from_course: Uczeń został usunięty z kursu.
+  Peer_votes_sent: "Oddane głosy"
+  Peer_votes_received: "Otrzymane oceny"
+  No_peer_votes: "Brak zapisanych ocen."
+  Peer_response_omitted: "Pominięta odpowiedź"
+  Confirm_remove_peer_student: "Czy usunąć ucznia %{student} z zespołu %{team} w ocenie %{assessment}?"
+  Remove_peer_student_warning: "Wszystkie głosy oddane i otrzymane przez tego ucznia w zespole zostaną trwale usunięte, w tym samooceny i niewysłane odpowiedzi."
+  Product_evaluator_type: "Typ oceniającego"
+  Product_review_from_team: "Między zespołami (%{team})"
+  Product_team_votes_received: "Oceny otrzymane przez produkt zespołu"
+  External_evaluation: "Ocena zewnętrzna"
+  Remove_product_student_warning: "Wszystkie głosy oddane przez ucznia jako członka zespołu zostaną trwale usunięte, w tym ewentualna samoocena. Oceny wystawione przez inne osoby dotyczą produktu zespołu i zostaną zachowane."
+  Self_evaluation: Samoocena
   Student_removed_from_team: Uczeń został usunięty z grupy.
   Student_team_has_votes: Grupa otrzymała lub oddała już głosy.
   Save: Zapisz

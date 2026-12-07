@@ -9,7 +9,14 @@ RSpec.describe 'Student result presentation' do
       scenario = create_course_scenario
       login_as(scenario[:teacher])
 
-      get "/team/#{scenario[:team][:id]}/student/#{scenario[:student][:id]}"
+      team_path = "/team/#{scenario[:team].id}"
+      detail_path = "#{team_path}/student/#{scenario[:student].id}"
+      get team_path
+      expect(last_response.status).to eq(200)
+      page = Nokogiri::HTML(last_response.body)
+      expect(page.at_css("tbody a[href$='#{detail_path}']").text).to eq('Student One')
+
+      get detail_path
 
       expect(last_response.status).to eq(200)
       expect(last_response.body).to include('Student One')
@@ -17,7 +24,7 @@ RSpec.describe 'Student result presentation' do
       expect(last_response.body).to include('7.0 (100%)')
     end
 
-    it 'requires assessment_view authorization' do
+    it 'requires staff authorization' do
       scenario = create_course_scenario
       login_as(scenario[:student])
 
@@ -28,34 +35,52 @@ RSpec.describe 'Student result presentation' do
   end
 
   describe 'team distribution' do
-    it 'confirms removal from an unvoted group and discards the associated drafts' do
+    it 'confirms removal from a group with completed votes and returns to team distribution' do
       scenario = create_course_scenario
       team = scenario[:team]
       student = scenario[:student]
       peer = scenario[:peer]
-      drafts = StudentAssessment.where(team_id: team.id)
-      drafts.update(complete: false, sent: nil)
-      peer_draft = drafts.first(student_from: peer.id, student_to: peer.id)
+      votes = StudentAssessment.where(team_id: team.id)
+      votes.where(student_from: peer.id, student_to: student.id).update(complete: false, sent: nil)
+      peer_vote = votes.first(student_from: peer.id, student_to: peer.id)
       login_as(scenario[:teacher])
 
       assessment_path = "/assessment/#{scenario[:assessment].id}"
-      path = "#{assessment_path}/teams/#{team.id}/students/#{student.id}/remove"
+      detail_path = "/team/#{team.id}/student/#{student.id}"
+      remove_path = "#{detail_path}/remove"
       get assessment_path
       page = Nokogiri::HTML(last_response.body)
-      button = page.at_css("button[data-remove-student-action='#{path}']")
-      expect(button['data-toggle']).to eq('modal')
-      expect(button['data-remove-student-message']).to include(student[:name])
-      token = page.at_css('#remove-student-modal input[name="_csrf"]')['value']
+      expect(page.at_css("a[href$='#{detail_path}?return_to=assessment']").text).to eq(student[:name])
 
-      post path
+      get detail_path, return_to: 'assessment'
+      expect(last_response.status).to eq(200)
+      tables = Nokogiri::HTML(last_response.body).css('section table')
+      expect(tables.map { |table| table.css('thead th').map(&:text) }).to eq(
+        [%w[Student Status Collaboration], %w[Evaluator Status Collaboration]]
+      )
+      expect(tables[0].css('tbody tr').last.css('th, td').map(&:text)).to eq(['Peer Student', 'Complete', '5'])
+      expect(tables[1].css('tbody tr').last.css('th, td').map(&:text)).to eq(['Peer Student', 'Incomplete', '5'])
+
+      get remove_path, return_to: 'assessment'
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to include('permanently deleted', student[:name])
+      token = Nokogiri::HTML(last_response.body).at_css('input[name="_csrf"]')['value']
+      expect(votes.count).to eq(4)
+
+      post remove_path
       expect(last_response.status).to eq(403)
       expect(StudentTeam[team_id: team.id, student_id: student.id]).not_to be_nil
 
-      post path, _csrf: token
+      post remove_path, _csrf: token, return_to: 'assessment'
       expect(last_response.status).to eq(303)
+      expect(last_response.location).to end_with("#{assessment_path}?teams=open#assessment-teams")
       expect(StudentTeam[team_id: team.id, student_id: student.id]).to be_nil
       expect(StudentCourse[course_id: scenario[:course].id, student_id: student.id]).not_to be_nil
-      expect(drafts.select_map(:id)).to eq([peer_draft.id])
+      expect(votes.select_map(:id)).to eq([peer_vote.id])
+      expect(AssessmentResponse.select_map(:student_assessment_id)).to eq([peer_vote.id])
+
+      get detail_path
+      expect(last_response.status).to eq(404)
     end
 
     it 'creates teams and moves course students into the selected team' do

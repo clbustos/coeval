@@ -1,0 +1,23 @@
+%section
+  %h4=t(title)
+  - if votes.empty?
+    %p.text-muted=t(:No_peer_votes)
+  - else
+    .table-responsive
+      %table.table.table-striped
+        %thead
+          %tr
+            %th{scope: 'col'}=t(participant_label)
+            %th{scope: 'col'}=t(:Status)
+            - @vote_criteria.each_value do |name|
+              %th{scope: 'col'}&=name
+        %tbody
+          - votes.each do |vote|
+            - responses = @responses_by_vote.fetch(vote.id, {})
+            %tr
+              %th{scope: 'row'}&=@participant_names[vote[counterpart]]
+              %td=t(vote[:complete] ? :Complete : :Incomplete)
+              - @vote_criteria.each_key do |criterion_id|
+                - response = responses[criterion_id]
+                - value = response&.[](:omitted) ? t(:Peer_response_omitted) : response&.[](:response_value)
+                %td{style: 'white-space: pre-wrap; overflow-wrap: anywhere'}&=value || '—'

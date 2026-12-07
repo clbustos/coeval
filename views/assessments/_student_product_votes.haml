@@ -1,0 +1,37 @@
+%section
+  %h4=t(title)
+  - if reviews.empty?
+    %p.text-muted=t(:No_peer_votes)
+  - else
+    .table-responsive
+      %table.table.table-striped
+        %thead
+          %tr
+            - if received
+              %th{scope: 'col'}=t(:Product_evaluator_type)
+            %th{scope: 'col'}=t(received ? :Evaluator : :Team)
+            - @vote_criteria.each_value do |name|
+              %th{scope: 'col'}&=name
+        %tbody
+          - reviews.each do |review|
+            - answers = @product_responses.fetch(review[:id], {})
+            %tr
+              - self_evaluation = review[:source_team_id] == review[:team_id]
+              - if received
+                %td
+                  - if review[:staff_review]
+                    =t(:Group_product_staff_review)
+                  - elsif review[:source_team_id].nil?
+                    =t(:External_evaluation)
+                  - elsif self_evaluation
+                    =t(:Self_evaluation)
+                  - else
+                    &=t(:Product_review_from_team, team: @product_team_names[review[:source_team_id]])
+                %th{scope: 'row'}&=@product_reviewer_names[review[:reviewer_id]]
+              - else
+                %th{scope: 'row'}
+                  &=@product_team_names[review[:team_id]]
+                  - if self_evaluation
+                    = "(#{t(:Self_evaluation)})"
+              - @vote_criteria.each_key do |criterion_id|
+                %td{style: 'white-space: pre-wrap; overflow-wrap: anywhere'}&=answers.fetch(criterion_id, '—')

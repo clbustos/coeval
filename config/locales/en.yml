@@ -420,6 +420,17 @@ en:
   Confirm_remove_student_from_course: Remove %{student} from the course? This also removes them from their groups in this course and deletes associated drafts.
   Confirm_remove_student_from_team: Remove %{student} from their group in this assessment? Associated drafts will be deleted.
   Student_removed_from_course: Student removed from the course.
+  Peer_votes_sent: "Votes cast"
+  Peer_votes_received: "Evaluations received"
+  No_peer_votes: "No evaluations recorded."
+  Peer_response_omitted: "Response omitted"
+  Confirm_remove_peer_student: "Remove %{student} from team %{team} in assessment %{assessment}?"
+  Remove_peer_student_warning: "All votes this student cast or received in the team will be permanently deleted, including self-evaluations and unsubmitted responses."
+  Product_evaluator_type: "Evaluator type"
+  Product_review_from_team: "Between teams (%{team})"
+  Product_team_votes_received: "Evaluations received by the team’s product"
+  External_evaluation: "External evaluation"
+  Remove_product_student_warning: "All votes this student cast as a team member will be permanently deleted, including any self-evaluation. Evaluations from other people belong to the team’s product and will be kept."
   Student_removed_from_team: Student removed from the group.
   Student_team_has_votes: The group has already received or submitted votes.
   Save: Save

@@ -183,12 +183,69 @@ RSpec.describe 'Group product assessments' do
     get path
     page = Nokogiri::HTML(last_response.body)
     expect(page.at_css("button[data-remove-student-action='#{removal_path}']")).to be_nil
-    token = page.at_css('#remove-student-modal input[name="_csrf"]')['value']
+    detail = "/team/#{@source_team.id}/student/#{@scenario[:student].id}"
+    expect(page.at_css("a[href$='#{detail}?return_to=assessment']")).not_to be_nil
+    token = token_from_page("#{detail}/remove")
     post removal_path, _csrf: token
     expect(last_response.status).to eq(409)
 
     post "#{path}/student_teams", team_id: @target_team.id, student_ids: [unassigned.id]
     expect(last_response.status).to eq(409)
+  end
+
+  it 'shows individual votes and shared feedback, then removes only the student’s product votes' do
+    student = @scenario[:student]
+    [@source_team, @target_team].each do |team|
+      $db[:group_products].insert(team_id: team.id, external_url: 'https://example.test/video', submitted_at: Time.now)
+    end
+    products = Coeval::GroupProducts.new(@assessment)
+    [
+      [@target_team.id, student.id, @source_team.id, 'Outgoing comment'],
+      [@source_team.id, student.id, @source_team.id, 'Self-review comment'],
+      [@source_team.id, @target_student.id, @target_team.id, 'Incoming comment'],
+      [@target_team.id, @scenario[:peer].id, @source_team.id, 'Teammate comment']
+    ].each do |team_id, reviewer_id, source_team_id, comment|
+      products.save_review(team_id: team_id, reviewer_id: reviewer_id, source_team_id: source_team_id,
+        staff_review: false, answers: { 'criterion_1' => '5', 'feedback' => comment })
+    end
+
+    login_as(@scenario[:teacher])
+    team_path = "/team/#{@source_team.id}"
+    detail_path = "#{team_path}/student/#{student.id}"
+    get team_path
+    expect(last_response).to be_ok
+    expect(Nokogiri::HTML(last_response.body).at_css("tbody a[href$='#{detail_path}']").text).to eq(student.name)
+
+    get detail_path
+    expect(last_response).to be_ok
+    tables = Nokogiri::HTML(last_response.body).css('section table')
+    expect(tables.map { |table| table.css('thead th').map(&:text) }).to eq(
+      [%w[Team Collaboration Feedback], ['Evaluator type', 'Evaluator', 'Collaboration', 'Feedback']]
+    )
+    expect(tables[0].css('tbody tr').map { |row| row.css('td').map(&:text) })
+      .to eq([['5', 'Outgoing comment'], ['5', 'Self-review comment']])
+    expect(tables[1].css('tbody tr').map { |row| row.css('th, td').map { |cell| cell.text.strip } })
+      .to eq([
+        ['Self-evaluation', student.name, '5', 'Self-review comment'],
+        ['Between teams (Team B)', @target_student.name, '5', 'Incoming comment']
+      ])
+    expect(tables[1].css('.label')).to be_empty
+    expect(last_response.body).not_to include('Teammate comment')
+
+    path = "#{detail_path}/remove"
+    token = token_from_page(path)
+    expect(last_response.body).to include('permanently deleted', 'belong to the team')
+    expect(products.reviews.count).to eq(4)
+
+    post path, _csrf: token, return_to: 'team'
+    expect(last_response.status).to eq(303)
+    expect(last_response.location).to end_with(team_path)
+    expect(StudentTeam[team_id: @source_team.id, student_id: student.id]).to be_nil
+    expect(StudentCourse[course_id: @course.id, student_id: student.id]).not_to be_nil
+    expect(products.reviews.select_map(:reviewer_id)).to match_array([@target_student.id, @scenario[:peer].id])
+    expect(GroupProductResponse.where(criterion_id: 'feedback').select_map(:response_value))
+      .to match_array(['Incoming comment', 'Teammate comment'])
+    expect(products.products.count).to eq(2)
   end
 
   it 'counts completed targets only once all required members have reviewed the submitted product' do

@@ -44,10 +44,6 @@
       != partial('assessments/team_forms')
 
 
-
-  - if auth_to('assessment_admin') && @can_manage_group_products
-    != partial(:remove_student_modal)
-
   - if @staff_product_overview
     %h3=t(:Evaluate_teams)
     %details.form-group

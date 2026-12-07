@@ -174,6 +174,10 @@ module Coeval
     end
     private :weighted_average
 
+    def student_reviews(team_id, student_id)
+      reviews.where(source_team_id: team_id, reviewer_id: student_id, staff_review: false)
+    end
+
     def response_values(review_ids)
       [GroupProductResponse, ExternalProductResponse].flat_map do |model|
         model.where(review_id: review_ids).all

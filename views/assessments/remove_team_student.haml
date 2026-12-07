@@ -1,0 +1,11 @@
+.header
+  %h2=t(:Remove_student)
+
+%p&=t(:Confirm_remove_peer_student, student: @student[:name], team: @team[:name], assessment: @assessment[:name])
+%p.text-danger=t(@assessment[:product_assessment] ? :Remove_product_student_warning : :Remove_peer_student_warning)
+
+%form{method: 'post', action: url("#{@student_detail_path}/remove")}
+  %input{type: 'hidden', name: '_csrf', value: group_product_token}
+  %input{type: 'hidden', name: 'return_to', value: @return_to}
+  %a.btn.btn-default{href: @student_detail_url}=t(:Cancel)
+  %button.btn.btn-danger{type: 'submit'}=t(:Remove_student)

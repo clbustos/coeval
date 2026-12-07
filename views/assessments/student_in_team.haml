@@ -9,9 +9,18 @@
     %a{:href=>url("/assessment/#{@team.assessment_id}")}=@team.assessment_name
   %li
     %a{:href=>url("/team/#{@team.id}")}=@team[:name]
-  %li.active=@student[:name]
+  %li.active&=@student[:name]
 
-%h3=@student[:name]
+%h3&=@student[:name]
 
+- if @assessment[:product_assessment]
+  != partial('assessments/student_product_votes', locals: {title: :Peer_votes_sent, reviews: @product_votes_sent, received: false})
+  != partial('assessments/student_product_votes', locals: {title: :Product_team_votes_received, reviews: @product_votes_received, received: true})
+- else
+  != partial(:feedback, locals: {user: @student, assessment: @assessment})
 
-=partial(:feedback, :locals=>{user:@student, assessment:@assessment})
+  != partial('assessments/student_votes', locals: {title: :Peer_votes_sent, votes: @votes_sent, counterpart: :student_to, participant_label: :Student})
+  != partial('assessments/student_votes', locals: {title: :Peer_votes_received, votes: @votes_received, counterpart: :student_from, participant_label: :Evaluator})
+
+- if @can_remove_student
+  %a.btn.btn-danger{href: url("#{@student_detail_path}/remove?return_to=#{@return_to}")}=t(:Remove_student)

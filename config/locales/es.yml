@@ -424,6 +424,17 @@ es:
   Confirm_remove_student_from_course: ¿Quitar a %{student} del curso? También se lo quitará de sus grupos de este curso y se borrarán los borradores de esas evaluaciones.
   Confirm_remove_student_from_team: ¿Quitar a %{student} de su grupo en esta evaluación? Se borrarán los borradores asociados.
   Student_removed_from_course: Estudiante retirado del curso.
+  Peer_votes_sent: "Votos emitidos"
+  Peer_votes_received: "Evaluaciones recibidas"
+  No_peer_votes: "No hay evaluaciones registradas."
+  Peer_response_omitted: "Respuesta omitida"
+  Confirm_remove_peer_student: "¿Quieres quitar a %{student} del equipo %{team} en la evaluación %{assessment}?"
+  Remove_peer_student_warning: "Se eliminarán de forma permanente todos los votos emitidos y recibidos por este estudiante en el equipo, incluidas las autoevaluaciones y las respuestas sin enviar."
+  Product_evaluator_type: "Tipo de evaluador"
+  Product_review_from_team: "Entre equipos (%{team})"
+  Product_team_votes_received: "Evaluaciones recibidas por el producto del equipo"
+  External_evaluation: "Evaluación externa"
+  Remove_product_student_warning: "Se eliminarán permanentemente todos los votos que este estudiante emitió como integrante del equipo, incluida su autoevaluación si existe. Las evaluaciones de otras personas corresponden al producto del equipo y se conservarán."
   Student_removed_from_team: Estudiante retirado del grupo.
   Student_team_has_votes: El grupo ya recibió o entregó votos.
   Save: Guardar

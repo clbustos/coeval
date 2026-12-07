@@ -78,9 +78,6 @@
     %summary.btn.btn-default=t(:Edit_teams)
     != partial('assessments/team_forms')
 
-- if auth_to('assessment_admin') && can_manage_course_assessments?(@assessment.course)
-  != partial(:remove_student_modal)
-
 - if auth_to("assessment_evaluate")
   %h3=t(:Evaluate_teams)
   =partial(:students_to_evaluate, :locals=>{user:@user, assessment:@assessment})

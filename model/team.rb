@@ -109,12 +109,21 @@ WHERE st.team_id=? GROUP BY st.student_id",self[:id]].to_hash(:student_id)
     received | sent | peer
   end
 
+  def student_assessments_for(student_id)
+    self.class.student_assessments_for_teams(student_id, [id])
+  end
+
+  def self.student_assessments_for_teams(student_id, team_ids)
+    StudentAssessment.where(team_id: team_ids)
+                     .where(Sequel.|({student_from: student_id}, {student_to: student_id}))
+  end
+
   # The caller holds the locks for the assessments that own these teams.
-  def self.remove_student_from_teams(student_id, team_ids)
-    drafts = StudentAssessment.where(team_id: team_ids, complete: false)
-                              .where(Sequel.|({student_from: student_id}, {student_to: student_id}))
-    AssessmentResponse.where(student_assessment_id: drafts.select(:id)).delete
-    drafts.delete
+  def self.remove_student_from_teams(student_id, team_ids, include_completed: false)
+    votes = student_assessments_for_teams(student_id, team_ids)
+    votes = votes.where(complete: false) unless include_completed
+    AssessmentResponse.where(student_assessment_id: votes.select(:id)).delete
+    votes.delete
     StudentTeam.where(team_id: team_ids, student_id: student_id).delete
   end
 
