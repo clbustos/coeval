@@ -398,6 +398,7 @@ RSpec.describe 'Assessments controller' do
 
       expect(last_response.status).to eq(200)
       expect(last_response.body).to include('Assistant Team')
+      expect(last_response.body).to include("/team/#{@assistant_team.id}")
       expect(last_response.body).not_to include('Team A')
       expect(last_response.body).to include("/assessment/#{@scenario[:assessment][:id]}/check_open_ended_responses")
       expect(last_response.body).to include("/assessment/#{@scenario[:assessment][:id]}/export_excel")
@@ -450,16 +451,35 @@ RSpec.describe 'Assessments controller' do
       expect(last_response.status).to eq(200)
       expect(last_response.body).to include('Assistant team response')
       expect(last_response.body).not_to include('Lead team private response')
+
+      detail_path = "/team/#{@assistant_team.id}/student/#{@scenario[:student].id}"
+      get "/team/#{@assistant_team.id}"
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to include(detail_path)
+
+      get detail_path
+      expect(last_response.status).to eq(200)
+      expect(last_response.body).to include('Assistant team response')
+      expect(last_response.body).not_to include('Lead team private response', "#{detail_path}/remove")
+
+      get "#{detail_path}/remove"
+      expect(last_response.status).to eq(403)
+
+      post "#{detail_path}/remove"
+      expect(last_response.status).to eq(403)
     end
 
-    it 'denies administrative and team-detail actions' do
+    it 'denies administrative actions and direct access to unassigned teams' do
       get "/assessment/#{@scenario[:assessment][:id]}/edit"
       expect(last_response.status).to eq(403)
 
       get "/assessment/#{@scenario[:assessment][:id]}/teacher_assignation"
       expect(last_response.status).to eq(403)
 
-      get "/team/#{@assistant_team[:id]}"
+      get "/team/#{@scenario[:team].id}"
+      expect(last_response.status).to eq(403)
+
+      get "/team/#{@scenario[:team].id}/student/#{@scenario[:student].id}"
       expect(last_response.status).to eq(403)
     end
   end
@@ -522,6 +542,12 @@ RSpec.describe 'Assessments controller' do
       expect(last_response.body).to include('Assistant Team')
       expect(last_response.body).not_to include("/assessment/#{scenario[:assessment][:id]}/edit")
       expect(last_response.body).not_to include("/assessment/#{scenario[:assessment][:id]}/teacher_assignation")
+
+      get "/team/#{scenario[:team].id}"
+      expect(last_response.status).to eq(200)
+
+      get "/team/#{scenario[:team].id}/student/#{scenario[:student].id}"
+      expect(last_response.status).to eq(200)
     end
   end
 end

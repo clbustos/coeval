@@ -18,7 +18,7 @@
       %th=t(:Student)
       %th=t(:Responses)
       %th=t(:Completion)
-      - if @show_student_previews
+      - if @can_manage_team
         %th=t(:Preview)
   %tbody
     - mcr=@team.members_completation_rate
@@ -26,13 +26,13 @@
     - mcr.each_pair do |student_id,member_data|
       %tr
         %td
-          - if @show_student_previews
+          - if @show_student_details
             %a{href: url("/team/#{@team.id}/student/#{student_id}")}&=member_data[:student_name]
           - else
             &=member_data[:student_name]
         %td=member_data[:n_responses]
         %td=percent_from_proportion( member_data[:n_responses].to_f / n_members.to_f)
-        - if @show_student_previews
+        - if @can_manage_team
           %td
             != partial(:student_preview_buttons, locals: {assessment: @team.assessment, student_id: student_id})
 %h3=t(:Responses_received)
@@ -61,7 +61,7 @@
         - rp.pivot.each_pair do |student_id,member_data|
           %tr
             %td
-              - if @show_student_previews
+              - if @show_student_details
                 %a{href: url("/team/#{@team.id}/student/#{student_id}")}&=@user_names[student_id]
               - else
                 &=@user_names[student_id]
@@ -89,7 +89,7 @@
         - rp.pivot.each_pair do |student_id,member_data|
           %tr
             %td
-              - if @show_student_previews
+              - if @show_student_details
                 %a{href: url("/team/#{@team.id}/student/#{student_id}")}&=@user_names[student_id]
               - else
                 &=@user_names[student_id]

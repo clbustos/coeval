@@ -56,10 +56,10 @@
         - @teams_summary.each_pair do |team_id,team_data|
           %tr
             %td
-              - if @assistant_assessment_access
-                =team_data[:team_name]
+              - if @can_manage_peer_teams || @assistant_assessment_access
+                %a{:href=>url("/team/#{team_id}")}&=team_data[:team_name]
               - else
-                %a{:href=>url("/team/#{team_id}")}=team_data[:team_name]
+                &=team_data[:team_name]
             %td=team_data[:teacher_name]
             %td=team_data[:n_students]
             %td=team_data[:n_responses]

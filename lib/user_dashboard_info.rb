@@ -37,9 +37,10 @@ class UserDashboardInfo
     raise Coeval::NoAssessmentIdError, nil unless assessment
     assessment.teacher[:id]==self.user[:id]
   end
-  def is_evaluation_complete?(assessment)
-    res=$db["SELECT SUM(saved) as guardados, COUNT(*) as n FROM assessments_results_raw WHERE assessment_id=? AND student_to=?",
-        assessment[:id], @user[:id]].first
+  def is_evaluation_complete?(assessment, team_id: nil)
+    responses = $db[:assessments_results_raw].where(assessment_id: assessment.id, student_to: @user.id)
+    responses = responses.where(team_id: team_id) if team_id
+    res = responses.select(Sequel.function(:sum, :saved).as(:guardados), Sequel.function(:count, Sequel.lit('*')).as(:n)).first
     res[:guardados]==res[:n]
   end
 
@@ -140,10 +141,10 @@ class UserDashboardInfo
   end
 
 
-  def quantitative_assessment(assessment, type)
+  def quantitative_assessment(assessment, type, team_id: nil)
     raise Coeval::NoAssessmentIdError, nil unless assessment
 
-    team_id=Team.team_id_of_student_assessment( self.user[:id],assessment[:id])
+    team_id ||= Team.team_id_of_student_assessment(user.id, assessment.id)
     team_o=Team[team_id]
     return nil unless team_o
     rp=team_o.response_pivot(type)
@@ -163,10 +164,11 @@ class UserDashboardInfo
 
     named_pivot.merge(total: rp.calculate_student_total[self.user[:id]])
   end
-  def qualitative_assessment(assessment)
+  def qualitative_assessment(assessment, team_id: nil)
     raise Coeval::NoAssessmentIdError, nil unless assessment
 
-    assessment.open_ended_responses({student_to:@user[:id]})
+    responses = assessment.open_ended_responses(student_to: user.id)
+    team_id ? responses.where(team_id: team_id) : responses
   end
 
   def is_member?(assessment)

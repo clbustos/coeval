@@ -185,6 +185,7 @@ def prepare_peer_assessment_view(may_view)
 
   @gs = Coeval::GradingSystem.new(@assessment)
   @teams_summary = @assessment.teams_completation_rate
+  @can_manage_peer_teams = can_manage_course_assessments?(@assessment.course)
   if @assistant_assessment_access
     @assistant_assigned_team_ids = assistant_visible_team_ids_for(@assessment, @user.id)
     @teams_summary.select! { |team_id, _team_data| @assistant_assigned_team_ids.include?(team_id) }

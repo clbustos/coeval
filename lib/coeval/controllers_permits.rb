@@ -37,10 +37,6 @@ module Coeval
       assessment.teams.where(teacher_id: user_id).map(:id)
     end
 
-    def self.can_preview_team_students?(team, course_manager:)
-      course_manager || (!team.assessment[:product_assessment] && yield.include?(team.id))
-    end
-
     def self.can_remove_team_student?(course_manager:, team_id:, locked_team_ids:)
       course_manager && team_id && !locked_team_ids.include?(team_id)
     end

@@ -18,33 +18,37 @@ get '/teams' do
 end
 
 get '/team/:id' do |id|
-  halt 403 unless auth_to('assessment_admin')
-  @user=User[session["user_id"]]
-  @team=Team[id] || halt(404)
+  load_team(id)
+  @show_student_details = @can_manage_team || !@assessment[:product_assessment]
   @user_names=@team.users.to_hash(:id, :name)
-  @gs=Coeval::GradingSystem.new(@team.assessment)
-
-
-  assessment = @team.assessment
-  course_manager = can_manage_course_assessments?(assessment.course)
-  @show_student_previews = Coeval::ControllersPermits.can_preview_team_students?(@team, course_manager: course_manager) do
-    assistant_visible_team_ids_for(assessment, session['user_id'])
-  end
+  @gs=Coeval::GradingSystem.new(@assessment)
 
   haml "assessments/team".to_sym, escape_html: false
 end
 
 helpers do
-  def load_team_student(team_id, student_id)
-    halt 403 unless auth_to('assessment_admin')
+  def load_team(team_id)
+    halt 403 unless auth_to('assessment_view') || auth_to('assessment_admin')
+    @user = User[session['user_id']]
+    halt 403 unless @user && @user[:active]
+
     @team = Team[team_id] || halt(404)
     @assessment = @team.assessment
+    @can_manage_team = can_manage_course_assessments?(@assessment.course)
 
-    @can_remove_student = can_manage_course_assessments?(@assessment.course)
-    can_view = Coeval::ControllersPermits.can_preview_team_students?(@team, course_manager: @can_remove_student) do
-      assistant_visible_team_ids_for(@assessment, session['user_id'])
+    can_view = if @assessment[:product_assessment]
+      auth_to('assessment_admin')
+    else
+      @can_manage_team || (auth_to('assessment_view') &&
+        assistant_visible_team_ids_for(@assessment, @user.id).include?(@team.id))
     end
     halt 403 unless can_view
+  end
+
+  def load_team_student(team_id, student_id)
+    load_team(team_id)
+    @can_remove_student = @can_manage_team
+    halt 403 if @assessment[:product_assessment] && !@can_remove_student
     @student = @team.users.where(id: student_id).first || halt(404)
 
     @student_detail_path = "/team/#{@team.id}/student/#{@student.id}"
