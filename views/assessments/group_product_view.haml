@@ -30,9 +30,8 @@
     != partial('group_products/progress_summary', locals: {progress: @product_progress, assessment: @assessment})
 
     %h3=t(:Admin_teams)
-    - product_path = ""
     .btn-group{role: 'group'}
-      %a.btn.btn-default{href: url("#{product_path}?task=assignments")}=t(:Assign_external_reviewers)
+      %a.btn.btn-default{href: url("/assessment/#{@assessment.id}/products/assignments")}=t(:Assign_external_reviewers)
       %a.btn.btn-default{href: url("/assessment/#{@assessment.id}/teacher_assignation")}=t(:Assign_teams_to_teacher)
     %details.form-group#assessment-teams{open: params['teams'] == 'open'}
       %summary.btn.btn-default=t(:Edit_teams)

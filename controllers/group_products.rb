@@ -131,8 +131,7 @@ end
 def prepare_group_products_page(id, task: nil)
   load_group_products(id, preview_student: @preview_student)
   @product_task = task
-  halt 404 if @product_task && !%w[delivery self_evaluation review feedback assignments].include?(@product_task)
-  halt 403 if @product_task == 'assignments' && !@product_manager
+  halt 404 if @product_task && !%w[delivery self_evaluation review feedback].include?(@product_task)
   halt 403 if @product_task == 'delivery' && @my_teams.empty? && !@preview_student
   if @preview_student
     @student_view_unavailable = !@preview_student[:active] || !@assessment[:active] || !@product_course[:active] ||
@@ -189,6 +188,11 @@ get '/assessment/:id/products' do |id|
     assessment = Assessment[id] || halt(404)
     @preview_student = student_for_assessment_preview(assessment, params['preview_student'])
     headers 'Cache-Control' => 'private, no-store'
+  end
+  if params['task'] == 'assignments'
+    load_group_products(id, preview_student: @preview_student)
+    halt 403 unless @product_manager
+    redirect url("#{@product_base}/assignments")
   end
   prepare_group_products_page(id, task: params['task'])
   haml :'group_products/view', escape_html: true, layout_options: {escape_html: false}
@@ -371,6 +375,16 @@ post '/assessment/:id/products/:team_id/review' do |id, team_id|
   redirect url(%w[self_evaluation review].include?(task) ? "#{@product_base}?task=#{task}" : @product_base)
 end
 
+get '/assessment/:id/products/assignments' do |id|
+  load_group_products(id)
+  halt 403 unless @product_manager
+
+  @product_teams = @group_products.teams
+  @invitations = @group_products.external_invitations.order(:name).all
+  @assignments = @group_products.external_assignments.all
+  haml :'group_products/external_assignments', escape_html: true, layout_options: {escape_html: false}
+end
+
 post '/assessment/:id/products/assignments' do |id|
   validate_group_product_token!
   load_group_products(id)
@@ -391,5 +405,5 @@ post '/assessment/:id/products/assignments' do |id|
     assignments.where(team_id: existing - team_ids).delete
     (team_ids - existing).each { |team_id| assignments.insert(invitation_id: invitation[:id], team_id: team_id) }
   end
-  redirect url(params['return_to_assignments'] == '1' ? "#{@product_base}?task=assignments" : @product_base)
+  redirect url("#{@product_base}/assignments"), 303
 end

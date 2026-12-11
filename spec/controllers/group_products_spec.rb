@@ -523,6 +523,10 @@ RSpec.describe 'Group product assessments' do
     login_as(@target_student)
     submit_link(@target_team, token_from_page)
 
+    assignments_path = "#{@base}/assignments"
+    get assignments_path
+    expect(last_response.status).to eq(403)
+
     login_as(@scenario.fetch(:teacher))
     invitation_url = "/course/#{@course.id}/external-evaluators"
     token = token_from_page(invitation_url)
@@ -550,15 +554,25 @@ RSpec.describe 'Group product assessments' do
     expect(last_response).to be_ok
     expect(Nokogiri::HTML(last_response.body).css("form[action='#{@base}/assignments']")).to be_empty
 
-    assignments_path = "#{@base}?task=assignments"
-    token = token_from_page(assignments_path)
-    assignments_page = Nokogiri::HTML(last_response.body)
-    expect(assignments_page.at_css('input[name="return_to_assignments"]')).not_to be_nil
-    expect(assignments_page.at_css('#product-results')).to be_nil
-    post "#{@base}/assignments", _csrf: token, invitation_id: invitation[:id], team_ids: [@target_team.id],
-      return_to_assignments: '1'
-    expect(last_response).to be_redirect
+    assessment_path = "/assessment/#{@assessment.id}"
+    get assessment_path
+    expect(last_response).to be_ok
+    button = Nokogiri::HTML(last_response.body).at_css("a.btn[href='#{assignments_path}']")
+    expect(button).not_to be_nil
+
+    get "#{@base}?task=assignments"
     expect(last_response.location).to end_with(assignments_path)
+
+    token = token_from_page(button['href'])
+    assignments_page = Nokogiri::HTML(last_response.body)
+    expect(assignments_page.at_css("a[href='#{assessment_path}']")).not_to be_nil
+    expect(assignments_page.at_css('#product-results')).to be_nil
+    post assignments_path, _csrf: token, invitation_id: invitation[:id], team_ids: [@target_team.id]
+    expect(last_response.status).to eq(303)
+    expect(last_response.location).to end_with(assignments_path)
+    follow_redirect!
+    expect(last_response).to be_ok
+    expect(Nokogiri::HTML(last_response.body).at_css("input[value='#{@target_team.id}'][checked]")).not_to be_nil
     post '/login', user: account[:email], password: password
     follow_redirect!
     expect(last_response.body).to include(@base)

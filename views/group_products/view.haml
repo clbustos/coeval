@@ -64,12 +64,6 @@
     != partial('group_products/settings', locals: {voter_count: @assessment[:product_voter_count], self_evaluation: @assessment[:product_self_evaluation], assessment: @assessment})
     %button.btn.btn-primary{type: 'submit'} Guardar configuración
 
-- if @product_task == 'assignments'
-  %p
-    %a.btn.btn-default{href: url("/assessment/#{@assessment.id}")}=t(:Back_to_assessment)
-    %a.btn.btn-default{href: url("/course/#{@product_course.id}/external-evaluators")}=t(:External_evaluators)
-  != partial('group_products/external_assignments')
-
 - preview_query = @preview_student ? "&preview_student=#{@preview_student.id}&preview_section=#{@preview_section}" : ""
 - read_only = !!(@preview_student || @product_preview_role)
 - if @preview_student
