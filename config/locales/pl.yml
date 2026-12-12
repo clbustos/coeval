@@ -202,6 +202,8 @@ pl:
   Group_product_waiting_for_submissions: Głosowanie rozpocznie się, gdy wszystkie grupy oddadzą swój produkt.
   Group_product_feedback: Zobacz informację zwrotną
   Self_evaluate_group_product: Oceń własny produkt
+  Group_product_title: Krótki tytuł pracy
+  Group_product_title_required: Wpisz tytuł pracy.
   Group_product_submitted: Produkt oddany
   Group_product_replace_link_with_file: Aby zastąpić link plikiem, usuń link i wybierz plik.
   Deliver_group_product: Oddaj produkt

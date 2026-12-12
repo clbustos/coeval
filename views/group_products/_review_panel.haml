@@ -2,6 +2,8 @@
   - unless focused_review
     %h3&=@product_teams[team_id][:name]
   - product = @products[team_id]
+  - if product && !product[:title].to_s.empty?
+    %h3&=product[:title]
   - review = @my_reviews.fetch(team_id, {})
   - reviewed = review.any?
   .list-group
@@ -19,7 +21,6 @@
     - if @product_window && !@waiting_peer_targets.include?(team_id) && !@product_rubric_ready
       %p=t(:Group_product_missing_criteria)
     - if @product_window && !@waiting_peer_targets.include?(team_id) && (@product_rubric_ready || (@product_preview_role && @product_criteria.any?))
-      %h3=t(:Criteria)
       - answers = @responses_by_review.fetch(review[:id], {})
       %form{method: ('post' unless read_only), action: (url("#{@product_base}/#{team_id}/review") unless read_only)}
         - unless read_only
@@ -29,6 +30,11 @@
           - if @product_task
             %input{type: 'hidden', name: 'task', value: @product_task}
         %fieldset{disabled: read_only}
+          - if @product_manager && !read_only && product[:title].to_s.empty?
+            .form-group
+              %label{for: "review-title-#{team_id}"}=t(:Group_product_title)
+              %input.form-control{id: "review-title-#{team_id}", type: 'text', name: 'title'}
+          %h3=t(:Criteria)
           .list-group
             - @product_criteria.each_with_index do |criterion, index|
               - id = criterion[:criterion_id]

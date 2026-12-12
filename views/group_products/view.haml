@@ -84,6 +84,7 @@
       .alert.alert-success{id: "saved-product-#{team_id}"}
         %p
           %strong=t(:Group_product_submitted)
+          %span&=product[:title]
         != partial('group_products/resource', locals: {product: product, base: @product_base, show_url: true, embed_video: true})
         - if can_edit && !editing && !@product_preview_role
           %p
@@ -93,6 +94,9 @@
         - unless read_only
           %input{type: 'hidden', name: '_csrf', value: group_product_token}
         %fieldset{disabled: read_only}
+          .form-group
+            %label{for: "title-#{team_id}"}=t(:Group_product_title)
+            %input.form-control{id: "title-#{team_id}", type: 'text', name: 'title', required: true, value: product && product[:title]}
           - if @group_products.accepts_files?
             .form-group
               %label{for: "file-#{team_id}"} Archivo (hasta 25 MiB)

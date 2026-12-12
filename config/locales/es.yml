@@ -327,6 +327,8 @@ es:
   Group_product_waiting_for_submissions: La votación se habilitará cuando todos los grupos hayan entregado su producto.
   Group_product_feedback: Ver retroalimentación
   Self_evaluate_group_product: Autoevaluar el producto
+  Group_product_title: Título breve del trabajo
+  Group_product_title_required: Ingresa el título del trabajo.
   Group_product_submitted: Producto entregado
   Group_product_replace_link_with_file: Para reemplazar el enlace por un archivo, borra el enlace y selecciona el archivo.
   Deliver_group_product: Entregar producto

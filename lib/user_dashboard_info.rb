@@ -104,7 +104,7 @@ class UserDashboardInfo
       minimum_met_ids: minimum_met_ids,
       self_review_team_ids: self_targets,
       waiting_review_team_ids: voting_open ? [] : peer_targets,
-      delivered_team_ids: submitted_teams,
+      product_titles: submissions.transform_values { |product| product[:title] },
       reviewed: (other_targets - reviewed_teams).empty?,
       waiting_for_deliveries: open && !voting_open && peer_targets.any?
     }

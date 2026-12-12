@@ -48,7 +48,7 @@
               %strong=t(:Group_product_submitted)
             != partial('group_products/resource', locals: {product: submission, base: product_path, show_url: true, embed_video: true})
         - if status[:review_teams].any?
-          != partial('group_products/review_list', locals: {teams: status[:review_teams], reviewed_ids: status[:reviewed_team_ids], minimum_met_ids: status[:minimum_met_ids], delivered_ids: status[:delivered_team_ids], review_open: status[:evaluation_open], self_ids: status[:self_review_team_ids], waiting_ids: status[:waiting_review_team_ids], base: product_path, from_dashboard: true, table_id: nil})
+          != partial('group_products/review_list', locals: {teams: status[:review_teams], reviewed_ids: status[:reviewed_team_ids], minimum_met_ids: status[:minimum_met_ids], titles: status[:product_titles], review_open: status[:evaluation_open], self_ids: status[:self_review_team_ids], waiting_ids: status[:waiting_review_team_ids], base: product_path, from_dashboard: true, table_id: nil})
   .panel-footer
     - if product
       != partial('group_products/task_buttons', locals: {status: status, path: product_path, query: '', show_delivery: true, show_review_actions: false})

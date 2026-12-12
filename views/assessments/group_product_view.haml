@@ -47,4 +47,4 @@
     %h3=t(:Evaluate_teams)
     %details.form-group
       %summary.btn.btn-default=t(:Fill_team_assessments)
-      != partial('group_products/review_list', locals: {teams: @staff_product_teams, reviewed_ids: @staff_reviewed_ids, minimum_met_ids: [], delivered_ids: @staff_delivered_ids, review_open: @staff_review_open, self_ids: [], waiting_ids: [], base: "/assessment/#{@assessment.id}/products", from_dashboard: false, table_id: 'staff-product-reviews'})
+      != partial('group_products/review_list', locals: {teams: @staff_product_teams, reviewed_ids: @staff_reviewed_ids, minimum_met_ids: [], titles: @product_titles, review_open: @staff_review_open, self_ids: [], waiting_ids: [], base: "/assessment/#{@assessment.id}/products", from_dashboard: false, table_id: 'staff-product-reviews'})

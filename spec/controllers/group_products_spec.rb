@@ -28,7 +28,7 @@ RSpec.describe 'Group product assessments' do
   end
 
   def submit_link(team, token)
-    post "#{@base}/#{team.id}/submit", _csrf: token, external_url: 'https://example.test/video'
+    post "#{@base}/#{team.id}/submit", title: 'Trabajo grupal', _csrf: token, external_url: 'https://example.test/video'
     expect(last_response).to be_redirect
   end
 
@@ -301,9 +301,24 @@ RSpec.describe 'Group product assessments' do
     login_as(@target_student)
     get "#{@base}?edit_team=#{@target_team.id}"
     expect(Nokogiri::HTML(last_response.body).at_css("#product-form-#{@target_team.id}")).to be_nil
-    post "#{@base}/#{@target_team.id}/submit", _csrf: token_from_page, external_url: 'https://example.test/changed'
+    post "#{@base}/#{@target_team.id}/submit", title: 'Trabajo grupal', _csrf: token_from_page, external_url: 'https://example.test/changed'
     expect(last_response.status).to eq(409)
     expect($db[:group_products][team_id: @target_team.id][:external_url]).to eq('https://example.test/video')
+  end
+
+  it 'requires a title without limiting its length' do
+    login_as(@target_student)
+    token = token_from_page
+    field = Nokogiri::HTML(last_response.body).at_css('input[type=text][name=title][required]')
+    expect(field['maxlength']).to be_nil
+    path = "#{@base}/#{@target_team.id}/submit"
+    post path, _csrf: token, title: '   ', external_url: 'https://example.test'
+    expect(last_response.status).to eq(422)
+    title = 'Á & B ' * 60 + 'fin'
+    post path, _csrf: token, title: title, external_url: 'https://example.test'
+    expect(last_response).to be_redirect
+    get "#{@base}?task=delivery"
+    expect(Nokogiri::HTML(last_response.body).at_css('input[name=title]')['value']).to eq(title)
   end
 
   it 'confirms a submitted link on the dashboard and lets the team edit it on return' do
@@ -311,7 +326,7 @@ RSpec.describe 'Group product assessments' do
     login_as(@target_student)
     team_id = @target_team.id
     original_link = 'https://example.test/video?a=1&b=2'
-    post "#{@base}/#{team_id}/submit", _csrf: token_from_page, external_url: original_link
+    post "#{@base}/#{team_id}/submit", title: 'Trabajo grupal', _csrf: token_from_page, external_url: original_link
     expect(last_response.status).to eq(303)
     expect(URI.parse(last_response['Location']).path).to eq('/')
     follow_redirect!
@@ -335,7 +350,7 @@ RSpec.describe 'Group product assessments' do
     expect(product_page.at_css('#review-products')).to be_nil
 
     updated_link = 'https://example.test/updated'
-    post "#{@base}/#{team_id}/submit", _csrf: edit_token, external_url: updated_link
+    post "#{@base}/#{team_id}/submit", title: 'Trabajo grupal', _csrf: edit_token, external_url: updated_link
     expect(last_response.status).to eq(303)
     get @base
     expect(Nokogiri::HTML(last_response.body).at_css("#saved-product-#{team_id} a[target='_blank']").text).to eq(updated_link)
@@ -351,7 +366,7 @@ RSpec.describe 'Group product assessments' do
       file.write('sample file')
       file.flush
       upload = Rack::Test::UploadedFile.new(file.path, 'video/mp4', true)
-      post path, _csrf: token, product_file: upload, external_url: link
+      post path, title: 'Trabajo grupal', _csrf: token, product_file: upload, external_url: link
     end
     expect(last_response.status).to eq(303)
 
@@ -359,15 +374,15 @@ RSpec.describe 'Group product assessments' do
     saved = Nokogiri::HTML(last_response.body).at_css("#saved-product-#{team_id}")
     expect(saved.css('a').map { |link_tag| link_tag['href'] }).to include(link, "#{@base}/#{team_id}/file")
 
-    post path, _csrf: token, external_url: 'https://example.test/updated'
+    post path, title: 'Trabajo grupal', _csrf: token, external_url: 'https://example.test/updated'
     expect(last_response.status).to eq(303)
     expect($db[:group_products][team_id: team_id][:file_data]).to eq('sample file')
 
-    post path, _csrf: token, remove_product_file: '1'
+    post path, title: 'Trabajo grupal', _csrf: token, remove_product_file: '1'
     expect(last_response.status).to eq(303)
     expect($db[:group_products][team_id: team_id]).to include(filename: nil, external_url: 'https://example.test/updated')
 
-    post path, _csrf: token, external_url: ''
+    post path, title: 'Trabajo grupal', _csrf: token, external_url: ''
     expect(last_response.status).to eq(422)
     expect($db[:group_products][team_id: team_id][:external_url]).to eq('https://example.test/updated')
 
@@ -379,7 +394,7 @@ RSpec.describe 'Group product assessments' do
 
     get "#{@base}?edit_team=#{team_id}"
     expect(Nokogiri::HTML(last_response.body).at_css("#product-form-#{team_id}")).to be_nil
-    post path, _csrf: token, external_url: 'https://example.test/after-review'
+    post path, title: 'Trabajo grupal', _csrf: token, external_url: 'https://example.test/after-review'
     expect(last_response.status).to eq(409)
     expect($db[:group_products][team_id: team_id][:external_url]).to eq('https://example.test/updated')
   end
@@ -394,7 +409,7 @@ RSpec.describe 'Group product assessments' do
     form = Nokogiri::HTML(last_response.body).at_css("#product-form-#{@target_team.id}")
     expect(form.at_css('[name="product_file"]')).not_to be_nil
     expect(form.at_css('[name="external_url"]')).to be_nil
-    post "#{@base}/#{@target_team.id}/submit", _csrf: token, external_url: 'https://example.test/video'
+    post "#{@base}/#{@target_team.id}/submit", title: 'Trabajo grupal', _csrf: token, external_url: 'https://example.test/video'
     expect(last_response.status).to eq(422)
 
     login_as(@scenario.fetch(:teacher))
@@ -419,7 +434,7 @@ RSpec.describe 'Group product assessments' do
       file.write('simulated video')
       file.flush
       upload = Rack::Test::UploadedFile.new(file.path, 'video/mp4', true)
-      post "#{@base}/#{@target_team.id}/submit", _csrf: token, product_file: upload
+      post "#{@base}/#{@target_team.id}/submit", title: 'Trabajo grupal', _csrf: token, product_file: upload
     end
     expect(last_response).to be_redirect
     follow_redirect!
@@ -446,7 +461,7 @@ RSpec.describe 'Group product assessments' do
     expect(last_response).to be_redirect
     get "#{@base}?edit_team=#{@target_team.id}"
     expect(Nokogiri::HTML(last_response.body).at_css("#product-form-#{@target_team.id}")).to be_nil
-    post "#{@base}/#{@target_team.id}/submit", _csrf: token, external_url: 'https://example.test/replaced'
+    post "#{@base}/#{@target_team.id}/submit", title: 'Trabajo grupal', _csrf: token, external_url: 'https://example.test/replaced'
     expect(last_response.status).to eq(409)
   end
 
@@ -464,7 +479,7 @@ RSpec.describe 'Group product assessments' do
     expect(page.at_css('#review-products, table')).to be_nil
 
     video_url = 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ'
-    post "#{@base}/#{@target_team.id}/submit", _csrf: token, external_url: 'https://youtu.be/dQw4w9WgXcQ'
+    post "#{@base}/#{@target_team.id}/submit", title: 'Trabajo grupal', _csrf: token, external_url: 'https://youtu.be/dQw4w9WgXcQ'
     expect(last_response.status).to eq(303)
     follow_redirect!
     dashboard = Nokogiri::HTML(last_response.body)
@@ -491,7 +506,7 @@ RSpec.describe 'Group product assessments' do
     login_as(@scenario[:student])
     get peer_path
     panel = Nokogiri::HTML(last_response.body).at_css('section.product-review')
-    expect(panel.element_children.map(&:name)).to eq(%w[h3 div p div h3 form])
+    expect(panel.element_children.map(&:name)).to eq(%w[h3 h3 div p div form])
     expect(panel.css('form .list-group > .list-group-item').size).to eq(2)
     expect(panel.at_css('iframe')['src']).to eq(video_url)
 
@@ -647,7 +662,7 @@ RSpec.describe 'Group product assessments' do
     token = token_from_page(review_path)
     page = Nokogiri::HTML(last_response.body)
     panel = page.at_css('section.product-review')
-    expect(panel.element_children.map(&:name)).to eq(%w[div p div h3 form])
+    expect(panel.element_children.map(&:name)).to eq(%w[div p div form])
     expect(panel.css('form .list-group > .list-group-item').size).to eq(2)
     expect(page.at_css('.breadcrumb li.active').text.strip).to eq('Team B')
     expect(page.at_css('section.product-review .panel-body')).to be_nil
@@ -657,7 +672,7 @@ RSpec.describe 'Group product assessments' do
     expect(panel.css('form legend, form label[for]').map(&:text)).to eq(%w[Collaboration Feedback])
     expect(page.css('section.product-review').size).to eq(1)
 
-    post review_path, _csrf: token, return_to_assessment: '1',
+    post review_path, _csrf: token, return_to_assessment: '1', title: 'Unauthorized',
       responses: { criterion_1: '5', feedback: 'Excellent example' }
     expect(last_response.status).to eq(303)
     follow_redirect!
@@ -685,6 +700,21 @@ RSpec.describe 'Group product assessments' do
     login_as(@target_student)
     get review_path
     expect(last_response.status).to eq(403)
+
+    login_as(@scenario[:teacher])
+    token = token_from_page(review_path)
+    expect(Nokogiri::HTML(last_response.body).at_css('form input[type=text][name=title]')).not_to be_nil
+    answers = { criterion_1: '5', feedback: 'Good' }
+    post review_path, _csrf: token, title: 'Título <original>', responses: answers
+    expect(last_response).to be_redirect
+    post review_path, _csrf: token, title: 'Replacement', responses: answers
+    expect(last_response).to be_redirect
+    get review_path
+    panel = Nokogiri::HTML(last_response.body).at_css('section.product-review')
+    expect(panel.at_css('h3').text).to eq('Título <original>')
+    expect(panel.at_css('input[name=title]')).to be_nil
+    get overview
+    expect(Nokogiri::HTML(last_response.body).at_css('#staff-product-reviews').text).to include('Título <original>')
   end
 
   it 'lets staff vote within their assignments without counting them as student voters' do
@@ -701,7 +731,7 @@ RSpec.describe 'Group product assessments' do
     expect(dashboard.at_css("a[href='#{@base}?task=review']")).to be_nil
     rows = dashboard.css('.product-review-list tbody tr')
     expect(rows.map { |row| row.at_css('th').text }).to eq(['Team B'])
-    expect(rows.first.text).to include('Not yet reviewed')
+    expect(rows.first.text).to include('Not yet reviewed', 'Trabajo grupal')
     expect(rows.first.at_css('a')['href']).to eq("#{@base}/#{@target_team.id}/review?from=dashboard")
     token = token_from_page
     review(@source_team, token)

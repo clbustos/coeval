@@ -170,8 +170,8 @@ def prepare_group_product_assessment_view(course, may_view)
   validate_assessment_assistant_access!
 
   products = Coeval::GroupProducts.new(@assessment)
-  @staff_delivered_ids = products.products.select_map(:team_id)
-  @product_progress = products.progress_summary(@staff_delivered_ids) if @can_manage_group_products
+  @product_titles = products.products.to_hash(:team_id, :title)
+  @product_progress = products.progress_summary(@product_titles.keys) if @can_manage_group_products
   return unless @staff_product_overview
 
   @staff_product_teams = products.teams

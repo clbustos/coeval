@@ -305,6 +305,9 @@ post '/assessment/:id/products/:team_id/submit' do |id, team_id|
 
     final = previous.merge(values)
     halt 422, t(:Group_product_delivery_required) unless final[:filename] || final[:external_url]
+    title = params['title']
+    halt 422, t(:Group_product_title_required) unless title.is_a?(String) && !title.strip.empty?
+    values[:title] = title.strip
     write_group_product!(dataset, values.merge(submitted_at: Time.now), team_id)
   end
   add_message(t(:Group_product_saved), :success)
@@ -358,8 +361,13 @@ post '/assessment/:id/products/:team_id/review' do |id, team_id|
       halt 409, t(:Group_product_waiting_for_submissions) unless @group_products.all_products_submitted?
       source_team_id = @my_teams.include?(team_id) ? team_id : @my_teams.first
     end
-    halt 404 if @group_products.products.where(team_id: team_id).empty?
+    product = @group_products.products.where(team_id: team_id)
+    halt 404 if product.empty?
     answers = product_review_answers(@assessment.criteria_structure, params['responses'])
+    title = params['title']
+    if @product_manager && title.is_a?(String) && !title.strip.empty?
+      product.where(Sequel.|({title: nil}, {title: ''})).update(title: title.strip)
+    end
     @group_products.save_review(team_id: team_id, reviewer_id: @product_user[:id],
       source_team_id: source_team_id, staff_review: @staff_teams.include?(team_id), answers: answers)
   end

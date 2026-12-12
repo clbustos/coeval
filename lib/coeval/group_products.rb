@@ -84,7 +84,7 @@ module Coeval
     end
 
     def product_metadata
-      products.select(:team_id, :external_url, :filename, :submitted_at).to_hash(:team_id)
+      products.select(:team_id, :title, :external_url, :filename, :submitted_at).to_hash(:team_id)
     end
 
     def all_products_submitted?(submitted_team_ids = products.select_map(:team_id))
