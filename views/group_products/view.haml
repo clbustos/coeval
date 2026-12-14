@@ -139,7 +139,7 @@
       %p La evaluación de productos está cerrada.
     - if @all_reviews_completed
       != partial(:evaluation_concluded)
-    - @review_targets.each do |team_id|
+    - (@review_targets - @waiting_peer_targets).each do |team_id|
       != partial('group_products/review_panel', locals: {team_id: team_id, read_only: read_only, focused_review: false})
 
 

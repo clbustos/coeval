@@ -317,7 +317,12 @@ end
 get '/assessment/:id/products/:team_id/file' do |id, team_id|
   load_group_products(id)
   team_id = team_id.to_i
-  halt 403 unless @product_manager || (@my_teams | @review_targets).include?(team_id)
+  unless @product_manager || @my_teams.include?(team_id)
+    halt 403 unless @review_targets.include?(team_id)
+    if @peer_targets.include?(team_id) && !@group_products.all_products_submitted?
+      halt 409, t(:Group_product_waiting_for_submissions)
+    end
+  end
   product = @group_products.products.where(team_id: team_id).first
   halt 404 unless product && product[:file_data]
 

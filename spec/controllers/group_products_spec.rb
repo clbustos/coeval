@@ -465,6 +465,27 @@ RSpec.describe 'Group product assessments' do
     expect(last_response.status).to eq(409)
   end
 
+  it 'withholds peer videos and downloads until the last team submits' do
+    $db[:group_products].insert(team_id: @target_team.id, submitted_at: Time.now,
+      external_url: 'https://youtu.be/dQw4w9WgXcQ', filename: 'video.mp4', file_data: Sequel.blob('video'))
+    login_as(@scenario[:student])
+    download = "#{@base}/#{@target_team.id}/file"
+    [@base, "#{@base}?task=review"].each do |path|
+      get path
+      expect(last_response).to be_ok
+      expect(last_response.body).not_to include('dQw4w9WgXcQ')
+      expect(last_response.body).not_to include(download)
+    end
+    get download
+    expect(last_response.status).to eq(409)
+
+    submit_link(@source_team, token_from_page)
+    get download
+    expect(last_response.body).to eq('video')
+    get @base
+    expect(last_response.body).to include('dQw4w9WgXcQ', download)
+  end
+
   it 'isolates delivery, self-evaluation, and peer reviews and opens both votes after all deliveries' do
     @assessment.update(product_self_evaluation: true)
     login_as(@target_student)
