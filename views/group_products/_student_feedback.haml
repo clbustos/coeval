@@ -1,0 +1,42 @@
+- feedback = @group_products.student_feedback(team_id, @product_criteria, reviews, @responses_by_review)
+- qualitative, quantitative = @product_criteria.partition { |criterion| criterion[:criterion_type] == 'open_ended' }
+- unless quantitative.empty?
+  %table.table
+    %thead
+      %tr
+        %th=t(:Group_product_feedback_average)
+        - quantitative.each do |criterion|
+          %th&=criterion[:criterion_name]
+    %tbody
+      - feedback.each do |role, values|
+        %tr
+          %th{scope: 'row'}=t("Group_product_feedback_#{role}")
+          - quantitative.each do |criterion|
+            - average = values[criterion[:criterion_id]]
+            %td=average ? format('%.2f', average) : '—'
+      - scores = @weighted_scores.fetch(team_id)
+      %tr.active
+        %th{scope: 'row'}=t(:Group_product_weighted_score)
+        - quantitative.each do |criterion|
+          %td
+            - if (score = scores[criterion[:criterion_id]])
+              - grade = @group_products.criterion_grade(criterion, score)
+              =grade ? format('%.2f (%.1f)', score, grade) : format('%.2f', score)
+            - else
+              =t(:Group_product_weighted_pending)
+- feedback.each do |role, values|
+  - answered = qualitative.select { |criterion| values[criterion[:criterion_id]].any? }
+  - next if answered.empty?
+  %section
+    %h4
+      =t(:Group_product_feedback_comments)
+      —
+      =t("Group_product_feedback_#{role}")
+    %table.table
+      - answered.each do |criterion|
+        %tbody
+          %tr
+            %th{scope: 'rowgroup'}&=criterion[:criterion_name]
+          - values[criterion[:criterion_id]].each do |comment|
+            %tr
+              %td{style: 'white-space: pre-wrap; overflow-wrap: anywhere'}&=comment
