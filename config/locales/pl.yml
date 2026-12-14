@@ -117,6 +117,12 @@ pl:
   Group_product_weights: Wagi głosów
   Group_product_weights_help: Trzy wartości procentowe muszą sumować się do 100%. Waga 0% wyłącza grupę z obliczeń.
   Group_product_invalid_weights: Wagi muszą wynosić od 0 do 100, mieć najwyżej dwa miejsca po przecinku i sumować się do 100%.
+  Group_product_feedback_average: Średnia według źródła
+  Group_product_feedback_student: Inne grupy
+  Group_product_feedback_teacher: Nauczyciele
+  Group_product_feedback_external: Recenzenci zewnętrzni
+  Group_product_feedback_self: Samoocena
+  Group_product_feedback_comments: Opinie opisowe
   Group_product_weighted_score: Wynik ważony
   Group_product_weighted_pending: Oczekiwanie na głosy
   group_product_weight_roles:

@@ -137,16 +137,38 @@ module Coeval
     end
     private :normalized_score
 
-    def criterion_role_averages(criteria, reviews, responses)
-      reviews_by_role = reviews.group_by do |review|
-        if review[:staff_review]
-          :teacher
-        elsif review[:source_team_id]
-          :student
-        else
-          :external
-        end
+    def review_role(review)
+      return :teacher if review[:staff_review]
+
+      review[:source_team_id] ? :student : :external
+    end
+    private :review_role
+
+    def student_feedback(team_id, criteria, reviews, responses)
+      groups = reviews.group_by do |review|
+        role = review_role(review)
+        role == :student && review[:source_team_id] == team_id ? :self : role
       end
+      roles = WEIGHT_COLUMNS.keys
+      roles << :self if groups.key?(:self)
+      roles.to_h do |role|
+        entries = groups.fetch(role, [])
+        values = criteria.to_h do |criterion|
+          id = criterion[:criterion_id]
+          answers = entries.filter_map { |review| responses.fetch(review[:id], {})[id] }
+          value = if criterion[:criterion_type] == 'open_ended'
+                    answers.reject { |answer| answer.strip.empty? }.shuffle
+                  else
+                    complete_average(answers.filter_map { |answer| CriterionLevel.parse_points(answer) })
+                  end
+          [id, value]
+        end
+        [role, values]
+      end
+    end
+
+    def criterion_role_averages(criteria, reviews, responses)
+      reviews_by_role = reviews.group_by { |review| review_role(review) }
 
       criteria.reject { |criterion| criterion[:criterion_type] == 'open_ended' }.to_h do |criterion|
         averages = WEIGHT_COLUMNS.keys.to_h do |role|

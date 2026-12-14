@@ -801,6 +801,35 @@ RSpec.describe 'Group product assessments' do
     expect(last_response.status).to eq(403)
   end
 
+  it 'shows anonymous averages and separate comment sections by source' do
+    $db[:group_products].insert(team_id: @target_team.id, external_url: "https://example.test", submitted_at: Time.now)
+    products = Coeval::GroupProducts.new(@assessment)
+    external = create_user(login: 'anonymous_external', role_id: 'external_evaluator')
+    [
+      [@scenario[:student], @source_team.id, false, '5', 'First observation'],
+      [@scenario[:peer], @source_team.id, false, '1', 'Second observation'],
+      [@scenario[:teacher], nil, true, '5', 'Teaching note'],
+      [external, nil, false, '1', 'Outside note']
+    ].each do |user, source, staff, points, comment|
+      products.save_review(team_id: @target_team.id, reviewer_id: user.id, source_team_id: source,
+        staff_review: staff, answers: { 'criterion_1' => points, 'feedback' => comment })
+    end
+
+    login_as(@target_student)
+    get "#{@base}?task=feedback"
+    expect(last_response).to be_ok
+    page = Nokogiri::HTML(last_response.body)
+    rows = page.at_css('table').css('tbody tr:not(.active)')
+    expect(rows.map { |row| row.css('th, td').map { |cell| cell.text.strip } }).to eq([
+      ['Peers', '3.00'], ['Teachers', '5.00'], ['External reviewers', '1.00']
+    ])
+    sections = page.css("section > h4").select { |heading| heading.text.include?("Qualitative feedback") }.map(&:parent)
+    expect(sections.map { |section| section.css('td').map(&:text).sort }).to eq([
+      ['First observation', 'Second observation'], ['Teaching note'], ['Outside note']
+    ])
+    expect(page.text).not_to include(external.name)
+  end
+
   it 'previews student product forms and feedback using the real group and its responses' do
     student = @target_student
     path = "/assessment/#{@assessment.id}/student/#{student.id}/preview"

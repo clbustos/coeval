@@ -231,6 +231,12 @@ en:
   Group_product_weights: Vote weights
   Group_product_weights_help: The three percentages must add up to 100%. A weight of 0% excludes that group from the calculation.
   Group_product_invalid_weights: Percentages must be between 0 and 100, have up to two decimal places, and add up to 100%.
+  Group_product_feedback_average: Average by source
+  Group_product_feedback_student: Peers
+  Group_product_feedback_teacher: Teachers
+  Group_product_feedback_external: External reviewers
+  Group_product_feedback_self: Self-assessment
+  Group_product_feedback_comments: Qualitative feedback
   Group_product_weighted_score: Weighted score
   Group_product_weighted_pending: Awaiting votes
   group_product_weight_roles:

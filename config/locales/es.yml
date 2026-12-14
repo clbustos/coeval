@@ -234,6 +234,12 @@ es:
   Group_product_weights: Ponderación de votos
   Group_product_weights_help: Los tres porcentajes deben sumar 100 %. Un porcentaje de 0 % deja ese grupo fuera del cálculo.
   Group_product_invalid_weights: Los porcentajes deben estar entre 0 y 100, tener hasta dos decimales y sumar 100 %.
+  Group_product_feedback_average: Promedio por fuente
+  Group_product_feedback_student: Entre pares
+  Group_product_feedback_teacher: Docentes
+  Group_product_feedback_external: Externos
+  Group_product_feedback_self: Autoevaluación
+  Group_product_feedback_comments: Retroalimentación cualitativa
   Group_product_weighted_score: Puntaje ponderado
   Group_product_weighted_pending: Pendiente de votos
   group_product_weight_roles:

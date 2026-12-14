@@ -2,12 +2,14 @@
   %h2=t(:Group_product_results)
   - @results_by_team.each do |team_id, reviews|
     %h3&= @product_teams[team_id][:name]
+    - unless @product_manager
+      != partial('group_products/student_feedback', locals: {team_id: team_id, reviews: reviews})
+      - next
     %table.table
       %thead
         %tr
           %th=t(:evaluation_type)
-          - if @product_manager
-            %th=t(:evaluator)
+          %th=t(:evaluator)
           - @product_criteria.each do |criterion|
             %th&=criterion[:criterion_name]
       %tbody
@@ -21,8 +23,7 @@
                 Externa
               - else
                 =source_id == team_id ? 'Autoevaluación' : 'Entre grupos'
-            - if @product_manager
-              %td&= @reviewers[review[:reviewer_id]]
+            %td&= @reviewers[review[:reviewer_id]]
             - answers = @responses_by_review.fetch(review[:id], {})
             - @product_criteria.each do |criterion|
               - open_ended = criterion[:criterion_type] == 'open_ended'
@@ -30,7 +31,7 @@
         - scores = @weighted_scores.fetch(team_id)
         - unless scores.empty?
           %tr.active
-            %th{scope: 'row', colspan: (@product_manager ? 2 : 1)}=t(:Group_product_weighted_score)
+            %th{scope: 'row', colspan: 2}=t(:Group_product_weighted_score)
             - @product_criteria.each do |criterion|
               - id = criterion[:criterion_id]
               %td
