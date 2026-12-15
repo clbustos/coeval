@@ -78,6 +78,9 @@ en:
   Qualitative_feedback: Qualitative feedback
   Grade_system: Grade System
   start_time_evaluation: Start time - Evaluation
+  separate_product_deadlines: Use separate deadlines for students and evaluators
+  student_evaluation_end: Student evaluation deadline
+  end_time_staff_evaluation: Teacher and external evaluator deadline
   end_time_evaluation: End time - Evaluation
   start_time_feedback: Start time - Feedback
   end_time_feedback: End time - Feedback

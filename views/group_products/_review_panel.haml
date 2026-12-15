@@ -18,9 +18,9 @@
       %span=t(reviewed ? :Product_review_completed : :Product_review_pending)
   - if product
     != partial('group_products/resource', locals: {product: product, base: @product_base, show_url: focused_review, embed_video: true})
-    - if @product_window && !@waiting_peer_targets.include?(team_id) && !@product_rubric_ready
+    - if product_review_open?(team_id) && !@waiting_peer_targets.include?(team_id) && !@product_rubric_ready
       %p=t(:Group_product_missing_criteria)
-    - if @product_window && !@waiting_peer_targets.include?(team_id) && (@product_rubric_ready || (@product_preview_role && @product_criteria.any?))
+    - if product_review_open?(team_id) && !@waiting_peer_targets.include?(team_id) && (@product_rubric_ready || (@product_preview_role && @product_criteria.any?))
       - answers = @responses_by_review.fetch(review[:id], {})
       %form{method: ('post' unless read_only), action: (url("#{@product_base}/#{team_id}/review") unless read_only)}
         - unless read_only

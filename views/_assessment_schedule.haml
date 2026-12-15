@@ -1,5 +1,5 @@
 %p.help-block="#{t(:Timezone)}: #{assessment.course.timezone}"
-- fields.each do |field|
+- assessment.schedule_fields(fields).each do |field|
   %p
-    %strong="#{t(field)}: "
+    %strong="#{t(assessment.schedule_label(field))}: "
     =assessment.formatted_datetime(field)

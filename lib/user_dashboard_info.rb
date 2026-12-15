@@ -74,7 +74,7 @@ class UserDashboardInfo
 
     staff_targets = products.staff_team_ids(user[:id])
     external_targets = products.external_team_ids(user[:id])
-    peer_targets = own_teams.empty? ? [] : products.targets_for(own_teams) - staff_targets
+    peer_targets = own_teams.empty? ? [] : products.targets_for(own_teams) - staff_targets - external_targets
     self_targets = peer_targets & own_teams
     independent_targets = (staff_targets | external_targets) - self_targets
     other_targets = (peer_targets - self_targets) - independent_targets
@@ -83,6 +83,7 @@ class UserDashboardInfo
     submitted_teams = submissions.keys
     reviewed_teams = products.reviews.where(reviewer_id: user[:id]).select_map(:team_id)
     open = assessment[:active] && assessment.course[:active] && assessment.evaluation_moment?
+    staff_open = assessment[:active] && assessment.course[:active] && assessment.evaluation_moment?(staff: true)
     voting_open = open && products.all_products_submitted?(submitted_teams)
     completed_targets = peer_targets.empty? ? {} : products.targets_meeting_vote_minimum(own_teams)
     minimum_met_ids = peer_targets.select do |team_id|
@@ -103,7 +104,8 @@ class UserDashboardInfo
       reviewed_team_ids: reviewed_teams,
       minimum_met_ids: minimum_met_ids,
       self_review_team_ids: self_targets,
-      waiting_review_team_ids: voting_open ? [] : peer_targets,
+      evaluation_available: (open && (own_teams.any? || peer_targets.any?)) || (staff_open && independent_targets.any?),
+      waiting_review_team_ids: (voting_open ? [] : peer_targets) | (staff_open ? [] : independent_targets),
       product_titles: submissions.transform_values { |product| product[:title] },
       reviewed: (other_targets - reviewed_teams).empty?,
       waiting_for_deliveries: open && !voting_open && peer_targets.any?

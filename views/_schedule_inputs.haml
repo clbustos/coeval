@@ -1,0 +1,11 @@
+- if assessment[:product_assessment]
+  .form-group
+    .col-sm-offset-2.col-sm-10
+      %label
+        %input#separate_product_deadlines{type: 'checkbox', name: 'separate_product_deadlines', value: '1', checked: assessment.separate_product_deadlines?}
+        =t(:separate_product_deadlines)
+- [:start_time_evaluation, :end_time_evaluation, :end_time_staff_evaluation, :start_time_feedback, :end_time_feedback].each do |field|
+  - staff = field == :end_time_staff_evaluation
+  - next if staff && !assessment[:product_assessment]
+  .form-group{hidden: staff && !assessment.separate_product_deadlines?}
+    =partial(:datetime_input, locals: {field: field, assessment: assessment})

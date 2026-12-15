@@ -1,6 +1,11 @@
 require 'sequel'
 require_relative 'models'
 class Assessment < Sequel::Model
+  def self.product_feedback_start(*deadlines)
+    last_close = deadlines.compact.max
+    last_close + 60 if last_close
+  end
+
   def course
     Course[self[:course_id]]
   end
@@ -79,9 +84,27 @@ class Assessment < Sequel::Model
   def teams
     Team.where(:assessment_id=>self[:id])
   end
-  def evaluation_moment?(now = Time.now)
+  def separate_product_deadlines?
+    self[:product_assessment] && self[:separate_product_deadlines]
+  end
+
+  def schedule_fields(fields)
+    return fields unless separate_product_deadlines?
+    fields.flat_map { |field| field == :end_time_evaluation ? [field, :end_time_staff_evaluation] : field }
+  end
+
+  def schedule_label(field)
+    separate_product_deadlines? && field == :end_time_evaluation ? :student_evaluation_end : field
+  end
+
+  def any_evaluation_open?
+    evaluation_moment? || evaluation_moment?(staff: true)
+  end
+
+  def evaluation_moment?(now = Time.now, staff: false)
+    deadline = staff && separate_product_deadlines? ? :end_time_staff_evaluation : :end_time_evaluation
     correct_start=self[:start_time_evaluation].nil? || self[:start_time_evaluation]<=now
-    correct_end=self[:end_time_evaluation].nil? || self[:end_time_evaluation]>now
+    correct_end=self[deadline].nil? || self[deadline]>now
     correct_start and correct_end
   end
 

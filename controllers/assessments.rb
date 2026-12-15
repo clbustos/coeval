@@ -36,21 +36,39 @@ ASSESSMENT_DATETIME_FIELDS=[:start_time_evaluation, :end_time_evaluation, :start
 
 def assessment_datetime_values(params)
   require 'time'
-  ASSESSMENT_DATETIME_FIELDS.inject({}) do |ac, field|
+  separate = @assessment[:product_assessment] && params['separate_product_deadlines'] == '1'
+  fields = ASSESSMENT_DATETIME_FIELDS
+  fields += [:end_time_staff_evaluation] if separate
+  options = { separate_product_deadlines: separate, end_time_staff_evaluation: nil }
+  fields.each do |field|
     field_name=field.to_s
-    ac[field]=if !params["#{field_name}_nil"].nil? or params[field_name].to_s.strip.empty?
+    options[field]=if !params["#{field_name}_nil"].nil? or params[field_name].to_s.strip.empty?
                 nil
               else
                 Coeval::TimeZone.parse(params[field_name], @assessment.course.timezone)
               end
-    ac
   end
+  if @assessment[:product_assessment]
+    deadlines = options.values_at(:end_time_evaluation, :end_time_staff_evaluation).compact
+    if deadlines.any? && (options[:start_time_feedback] == deadlines.max ||
+                          (options[:start_time_feedback].nil? && (separate || !params['start_time_feedback_nil'])))
+      options[:start_time_feedback] = Assessment.product_feedback_start(*deadlines)
+    end
+  end
+  options
 rescue ArgumentError, TZInfo::PeriodNotFound, TZInfo::AmbiguousTime
   add_message(t(:Invalid_local_datetime), :error)
   redirect back
 end
 
 def valid_assessment_datetime_order?(values)
+  if values[:separate_product_deadlines]
+    staff_end = values[:end_time_staff_evaluation]
+    return false unless staff_end && values[:end_time_evaluation]
+    return false if values[:start_time_evaluation] && staff_end <= values[:start_time_evaluation]
+    feedback = values[:start_time_feedback] || values[:end_time_feedback]
+    return false if feedback && staff_end > feedback
+  end
   fixed_values=ASSESSMENT_DATETIME_FIELDS.map {|field| values[field]}.compact
   ordered = fixed_values.each_cons(2).all? {|previous_value, next_value| next_value>=previous_value}
   ordered && [[:start_time_evaluation, :end_time_evaluation],
@@ -176,7 +194,7 @@ def prepare_group_product_assessment_view(course, may_view)
 
   @staff_product_teams = products.teams
   @staff_reviewed_ids = products.reviews.where(reviewer_id: @user.id, staff_review: true).select_map(:team_id)
-  @staff_review_open = course[:active] && @assessment[:active] && @assessment.evaluation_moment?
+  @staff_review_open = course[:active] && @assessment[:active] && @assessment.evaluation_moment?(staff: true)
 end
 
 def prepare_peer_assessment_view(may_view)
@@ -465,7 +483,10 @@ get '/assessment/:id/duplicate' do |id|
     course_id: @assessment[:course_id],
     start_time_evaluation: now,
     end_time_evaluation: now + month,
-    start_time_feedback: now + month,
+    product_assessment: @assessment[:product_assessment],
+    separate_product_deadlines: @assessment.separate_product_deadlines?,
+    end_time_staff_evaluation: now + month,
+    start_time_feedback: @assessment[:product_assessment] ? Assessment.product_feedback_start(now + month) : now + month,
     end_time_feedback: now + 2 * month
   )
 
@@ -501,10 +522,7 @@ post '/assessment/:id/duplicate' do |id|
       grade_system: params['grade_system'].strip,
       grade_parameter_1: params['grade_parameter_1']=="" ? nil : params['grade_parameter_1'],
       grade_parameter_2: params['grade_parameter_2']=="" ? nil : params['grade_parameter_2'],
-      start_time_evaluation:datetime_values[:start_time_evaluation],
-      end_time_evaluation:datetime_values[:end_time_evaluation],
-      start_time_feedback:datetime_values[:start_time_feedback],
-      end_time_feedback:datetime_values[:end_time_feedback]
+      **datetime_values
     )
     new_assessment_id=@new_assessment[:id]
     @new_assessment.update_criteria(orders, replace: true) unless orders.empty?
@@ -560,10 +578,7 @@ post '/assessment/:id/edit' do |id|
                          grade_system: params['grade_system'].strip,
                          grade_parameter_1: params['grade_parameter_1']=="" ? nil : params['grade_parameter_1'],
                          grade_parameter_2: params['grade_parameter_2']=="" ? nil : params['grade_parameter_2'],
-                         start_time_evaluation:datetime_values[:start_time_evaluation],
-                         end_time_evaluation:datetime_values[:end_time_evaluation],
-                         start_time_feedback:datetime_values[:start_time_feedback],
-                         end_time_feedback:datetime_values[:end_time_feedback]
+                         **datetime_values
                          )
     end
 
@@ -728,8 +743,10 @@ post '/assessment/:id/schedule/:action' do |id, action|
              [:start_time_feedback, :end_time_feedback].each do |field|
                changes[field] = assessment[field] + week unless assessment[field].nil?
              end
-             if changes[:start_time_feedback]
-               changes[:start_time_feedback] = [changes[:start_time_feedback], changes[:end_time_evaluation]].max
+             if changes[:start_time_feedback] || assessment.separate_product_deadlines?
+               earliest = changes[:end_time_evaluation]
+               earliest = Assessment.product_feedback_start(earliest) if assessment[:product_assessment]
+               changes[:start_time_feedback] = [changes[:start_time_feedback], earliest].compact.max
              end
              if changes[:end_time_feedback]
                feedback_start = changes[:start_time_feedback] || changes[:end_time_evaluation]
@@ -745,6 +762,10 @@ post '/assessment/:id/schedule/:action' do |id, action|
            when 'close_feedback'
              {end_time_feedback: now}
            end
+  if assessment.separate_product_deadlines? && values.key?(:end_time_evaluation)
+    values[:end_time_staff_evaluation] = action == 'open_evaluation' ? now + week : [assessment[:end_time_staff_evaluation], now].min
+    values[:end_time_evaluation] = [assessment[:end_time_evaluation], now].min if action == 'open_feedback'
+  end
   halt_invalid_assessment_datetime_order(assessment.values.merge(values))
   assessment.update(values)
   add_message(t(:Assessment_schedule_updated))

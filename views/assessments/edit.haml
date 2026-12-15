@@ -37,9 +37,7 @@
       .form-group
         %label.control-label.col-sm-2=t(:Active)
         %input.col-sm-1{type:'checkbox', name:'active', checked:@assessment[:active]}
-      - [:start_time_evaluation, :end_time_evaluation, :start_time_feedback, :end_time_feedback].each do |field|
-        .form-group
-          =partial(:datetime_input, :locals=>{field: field, assessment:@assessment})
+      != partial(:schedule_inputs, locals: {assessment: @assessment})
 
     - if @assessment[:product_assessment]
       .panel-body

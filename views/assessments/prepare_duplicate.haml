@@ -32,9 +32,7 @@
       %div{:class=>"form-group"}
         %label.control-label.col-sm-2=t(:Active)
         %input.col-sm-2{type:'checkbox', name:'active', checked:true}
-      - [:start_time_evaluation, :end_time_evaluation, :start_time_feedback, :end_time_feedback].each do |field|
-        %div{:class=>"form-group"}
-          =partial(:datetime_input, :locals=>{field: field, assessment:@duplicate_schedule})
+      != partial(:schedule_inputs, locals: {assessment: @duplicate_schedule})
 
 
     .panel-body

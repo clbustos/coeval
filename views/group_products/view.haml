@@ -135,7 +135,7 @@
         %p Cada integrante de tu grupo debe votar por cada producto.
     - if @product_window && (@review_targets & @waiting_peer_targets).any?
       %p.alert.alert-info=t(:Group_product_waiting_for_submissions)
-    - unless @product_window
+    - unless @review_targets.any? { |id| product_review_open?(id) }
       %p La evaluación de productos está cerrada.
     - if @all_reviews_completed
       != partial(:evaluation_concluded)

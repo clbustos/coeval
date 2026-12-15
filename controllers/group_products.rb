@@ -41,8 +41,15 @@ helpers do
     @external_teams = @group_products.external_team_ids(@product_user[:id])
     @staff_teams = @group_products.staff_team_ids(@product_user[:id])
     halt 403 unless preview_student || @product_manager || @my_teams.any? || @external_teams.any? || @staff_teams.any?
-    @peer_targets = @my_teams.empty? ? [] : @group_products.targets_for(@my_teams) - @staff_teams
+    @peer_targets = @my_teams.empty? ? [] : @group_products.targets_for(@my_teams) - @staff_teams - @external_teams
     @review_targets = @peer_targets | @external_teams | @staff_teams
+  end
+
+  def product_review_open?(team_id)
+    return true if @product_preview_role
+
+    staff = @staff_teams.include?(team_id) || @external_teams.include?(team_id)
+    @assessment[:active] && @product_course[:active] && @assessment.evaluation_moment?(staff: staff)
   end
 
   def group_product_options
@@ -339,8 +346,7 @@ get '/assessment/:id/products/:team_id/review' do |id, team_id|
   @review_team_id = team_id.to_i
   halt 403 unless @review_targets.include?(@review_team_id)
   @review_from_dashboard = params['from'] == 'dashboard' || !@staff_teams.include?(@review_team_id)
-  @product_window = @assessment.evaluation_moment? && @assessment[:active] && @product_course[:active]
-  halt 403 unless @product_window
+  halt 403 unless product_review_open?(@review_team_id)
 
   @product_teams = @group_products.teams
   @products = @group_products.product_metadata
@@ -359,9 +365,9 @@ post '/assessment/:id/products/:team_id/review' do |id, team_id|
   validate_group_product_token!
   load_group_products(id)
   team_id = team_id.to_i
-  halt 403 unless @review_targets.include?(team_id) && @assessment.evaluation_moment?
+  halt 403 unless @review_targets.include?(team_id) && product_review_open?(team_id)
   lock_group_product_assessment do
-    halt 403 unless @review_targets.include?(team_id) && @assessment.evaluation_moment?
+    halt 403 unless @review_targets.include?(team_id) && product_review_open?(team_id)
     if @peer_targets.include?(team_id)
       halt 409, t(:Group_product_waiting_for_submissions) unless @group_products.all_products_submitted?
       source_team_id = @my_teams.include?(team_id) ? team_id : @my_teams.first

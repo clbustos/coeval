@@ -1,10 +1,10 @@
 - if can_manage_assessment_schedule?(assessment)
   %h3=t(:Schedule_operations)
   .btn-group.btn-group-sm{role:'group', 'aria-label'=>t(:Assessment_schedule_actions)}
-    - if !assessment.evaluation_moment?
+    - if !assessment.any_evaluation_open?
       %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/open_evaluation"), style:'display:inline-block'}
         %button.btn.btn-default{type:'submit'}=t(:Open_evaluation)
-    - if assessment.evaluation_moment?
+    - if assessment.any_evaluation_open?
       %form{method:'post', action:url("/assessment/#{assessment[:id]}/schedule/close_evaluation"), style:'display:inline-block'}
         %button.btn.btn-default{type:'submit'}=t(:Close_evaluation)
     - if !assessment.feedback_moment?

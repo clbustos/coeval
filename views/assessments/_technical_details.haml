@@ -14,11 +14,11 @@
   %div.list-group-item
     %span.titulo=t(:Assessment_type)
     =t(@assessment[:product_assessment] ? :Product_assessment_type : :Peer_assessment_type)
-  - [:start_time_evaluation, :end_time_evaluation, :start_time_feedback, :end_time_feedback].each do |field|
+  - @assessment.schedule_fields([:start_time_evaluation, :end_time_evaluation, :start_time_feedback, :end_time_feedback]).each do |field|
     %div{:class=>"list-group-item"}
-      %span{:class=>"titulo"}=t(field)
+      %span{:class=>"titulo"}=t(@assessment.schedule_label(field))
       =@assessment.formatted_datetime(field)
-      - if (field == :start_time_evaluation && @assessment.evaluation_moment?) || (field == :start_time_feedback && @assessment.feedback_moment?)
+      - if (field == :start_time_evaluation && @assessment.any_evaluation_open?) || (field == :start_time_feedback && @assessment.feedback_moment?)
         %span.badge=t(:Active)
   %div{:class=>"list-group-item"}
     %span{:class=>"titulo"}=t(:Grade_system)

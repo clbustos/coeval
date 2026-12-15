@@ -3,7 +3,7 @@
 - if @datetime_js.nil?
   - @datetime_js=true
   %script{:type=>'text/javascript', :src=>url('/js/datetime_input.js')}
-%label.control-label.col-sm-2="#{t(field)}:"
+%label.control-label.col-sm-2{for: field, data: {common: t(field), student: t(:student_evaluation_end)}}="#{t(assessment.schedule_label(field))}:"
 - datetime_loc=assessment.local_datetime(field)
 - class_date=assessment[field].nil? ? "collapse":""
 .col-sm-3

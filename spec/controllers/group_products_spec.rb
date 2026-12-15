@@ -37,6 +37,61 @@ RSpec.describe 'Group product assessments' do
       responses: { criterion_1: points, feedback: 'A useful product' }
   end
 
+  it 'saves separate deadlines, validates feedback and restores a common deadline' do
+    login_as(@scenario[:teacher])
+    path = "/assessment/#{@assessment.id}/edit"
+    get path
+    page = Nokogiri::HTML(last_response.body)
+    expect(page.at_css('#separate_product_deadlines')['checked']).to be_nil
+    expect(page.at_css('#end_time_staff_evaluation').ancestors('.form-group').first['hidden']).to be_truthy
+    values = { name: @assessment.name, grade_system: 'chilean', active: 'on',
+      start_time_evaluation: '2030-01-01T10:00', end_time_evaluation: '2030-01-02T10:00',
+      end_time_staff_evaluation: '2030-01-03T10:00', start_time_feedback: '2030-01-03T10:00' }
+    post path, values.merge(separate_product_deadlines: '1')
+    expect(@assessment.refresh.separate_product_deadlines?).to be(true)
+    expect(@assessment[:end_time_staff_evaluation] - @assessment[:end_time_evaluation]).to eq(86400)
+    get path
+    expect(Nokogiri::HTML(last_response.body).at_css('#end_time_staff_evaluation')['value']).to eq('2030-01-03T10:00')
+    post path, values.merge(separate_product_deadlines: '1', end_time_staff_evaluation: '2030-01-04T10:00'),
+      'HTTP_REFERER' => path
+    expect(last_response).to be_redirect
+    expect(@assessment.refresh[:start_time_feedback]).to eq(@assessment[:end_time_staff_evaluation] + 60)
+    post path, values.merge(separate_product_deadlines: '1', end_time_staff_evaluation: '2030-01-01T14:00',
+                            start_time_feedback: '')
+    expect(@assessment.refresh[:start_time_feedback]).to eq(@assessment[:end_time_evaluation] + 60)
+    post path, values.merge(separate_product_deadlines: '1', start_time_feedback: '2030-01-03T12:00')
+    expect(@assessment.refresh[:start_time_feedback]).to eq(@assessment[:end_time_staff_evaluation] + 7200)
+    post path, values
+    expect(@assessment.refresh.separate_product_deadlines?).to be(false)
+    expect(@assessment[:end_time_staff_evaluation]).to be_nil
+  end
+
+  it 'enforces both deadlines for students, teachers and external reviewers' do
+    outside = create_user(login: 'outside', role_id: 'external_evaluator')
+    invitation = $db[:external_evaluator_invitations].insert(
+      course_id: @course.id, user_id: outside.id, name: outside.name, email: outside[:email], accepted_at: Time.now
+    )
+    $db[:external_product_assignments].insert(invitation_id: invitation, team_id: @target_team.id)
+    [@source_team, @target_team].each do |team|
+      $db[:group_products].insert(team_id: team.id, external_url: 'https://example.test/video', submitted_at: Time.now)
+    end
+    now = Time.now
+    [@scenario[:student], @scenario[:teacher], outside].each do |user|
+      @assessment.update(separate_product_deadlines: true, start_time_evaluation: now - 3600,
+        end_time_evaluation: now + 600, end_time_staff_evaluation: now + 600)
+      login_as(user)
+      token = token_from_page("#{@base}/#{@target_team.id}/review")
+      student = user == @scenario[:student]
+      @assessment.update(student ? {end_time_evaluation: now - 60} : {end_time_staff_evaluation: now - 60})
+      review(@target_team, token)
+      expect(last_response.status).to eq(403)
+      @assessment.update(end_time_evaluation: student ? now + 600 : now - 60,
+        end_time_staff_evaluation: student ? now - 60 : now + 600)
+      review(@target_team, token)
+      expect(last_response).to be_redirect
+    end
+  end
+
   def evaluator_progress_rows
     Nokogiri::HTML(last_response.body).css('#product-evaluator-progress tbody tr').map do |row|
       row.css('th, td').map(&:text)
@@ -111,6 +166,7 @@ RSpec.describe 'Group product assessments' do
       product_weights: { student: '60', teacher: '25.5', external: '14.5' }
     expect(last_response).to be_redirect
     created = Assessment[name: 'New product assessment']
+    expect(created[:start_time_feedback]).to eq(created[:end_time_evaluation] + 60)
     expect(created.values).to include(product_assessment: true, product_voter_count: 2, product_self_evaluation: true)
     expect(created.criteria_hash).to eq('feedback' => 1, 'criterion_1' => 2)
     expect(Coeval::GroupProducts.weights(created)).to eq(student: 60, teacher: 25.5, external: 14.5)

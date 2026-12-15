@@ -207,7 +207,7 @@ post '/course/:id/assessments' do |id|
       description:params['description'],
       start_time_evaluation:now,
       end_time_evaluation:evaluation_end,
-      start_time_feedback:evaluation_end,
+      start_time_feedback: product_assessment ? Assessment.product_feedback_start(evaluation_end) : evaluation_end,
       end_time_feedback:now + (60*60*24*60),
       grade_system:params['grade_system'].to_s.strip.empty? ? 'chilean' : params['grade_system'].to_s.strip,
       grade_parameter_1:params['grade_parameter_1'].to_s.strip.empty? ? 60 : params['grade_parameter_1'].to_i,

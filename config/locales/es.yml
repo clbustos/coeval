@@ -81,6 +81,9 @@ es:
   Qualitative_feedback: Retroalimentación cualitativa
   Grade_system: Sistema de calificación
   start_time_evaluation: Tiempo de inicio - Evaluación
+  separate_product_deadlines: Usar fechas de cierre distintas para estudiantes y evaluadores
+  student_evaluation_end: Cierre de evaluación de estudiantes
+  end_time_staff_evaluation: Cierre de evaluación de docentes y evaluadores externos
   end_time_evaluation: Tiempo de término - Evaluación
   start_time_feedback: Start time - Feedback
   end_time_feedback: End time - Feedback
