@@ -1038,6 +1038,14 @@ RSpec.describe 'Group product assessments' do
     expect(page.at_css('form[action$="/review"]')).to be_nil
     headings = page.css('h2').map { |heading| heading.text.strip }
     expect(headings.first(3)).to eq(['Review progress by group', 'Progress by evaluator', 'Product assessment results'])
+    rows = page.css('#product-results-summary tbody tr')
+    expect(rows.size).to eq(2)
+    expect(rows.first.css('td').map { |cell| cell.text.strip }).to eq(['Awaiting votes'] * 2)
+    expect(rows.last.css('td').map { |cell| cell.text.strip }).to eq(['3.20 (3.8)', '55.00% (3.8)'])
+    link = rows.last.at_css('th a')
+    expect(link.text.strip).to eq(@target_team[:name])
+    expect(page.at_css(link['href']).next_element.at_css('tr.active')).not_to be_nil
+
     export_path = "/assessment/#{@assessment.id}/export_excel"
     overview_path = "/assessment/#{@assessment.id}"
     expect(page.css("a[href='#{export_path}'], a[href='#{overview_path}/edit']")).to be_empty

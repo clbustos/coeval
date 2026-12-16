@@ -1,0 +1,24 @@
+- criteria = @product_criteria.reject { |criterion| criterion[:criterion_type] == 'open_ended' }
+.table-responsive
+  %table#product-results-summary.table.table-striped
+    %thead
+      %tr
+        %th{scope: 'col'}=t(:Team)
+        - criteria.each do |criterion|
+          %th{scope: 'col'}&=criterion[:criterion_name]
+        %th{scope: 'col'}=t(:Product_weighted_average)
+    %tbody
+      - @product_teams.each do |team_id, team|
+        - reviews = @results_by_team.fetch(team_id, [])
+        - scores = @weighted_scores.fetch(team_id, {})
+        - average = @group_products.team_result(criteria, reviews, @responses_by_review).last
+        %tr
+          %th{scope: 'row'}
+            - if reviews.any?
+              %a{href: "#product-result-#{team_id}"}&=team[:name]
+            - else
+              &=team[:name]
+          - criteria.each do |criterion|
+            - score = scores[criterion[:criterion_id]]
+            %td=product_score_label(score, @group_products.criterion_grade(criterion, score))
+          %td=product_score_label(average, @group_products.grade_for(average), percentage: true)

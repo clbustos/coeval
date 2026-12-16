@@ -53,8 +53,9 @@
           %td= "#{percentage} %"
 
   %section#product-results
+    %h2=t(:Group_product_results)
+    != partial('group_products/results_summary')
     - if @results_by_team.empty?
-      %h2=t(:Group_product_results)
       %p=t(:Group_product_no_feedback)
     - else
       != partial('group_products/results')

@@ -2,6 +2,14 @@ require 'securerandom'
 require_relative '../lib/coeval/group_products'
 
 helpers do
+  def product_score_label(score, grade, percentage: false)
+    return t(:Group_product_weighted_pending) unless score
+
+    label = percentage ? format('%.2f%%', score * 100) : format('%.2f', score)
+    grade ? format('%s (%.1f)', label, grade) : label
+  end
+
+
   def group_product_token
     session['group_product_csrf'] ||= SecureRandom.hex(32)
   end

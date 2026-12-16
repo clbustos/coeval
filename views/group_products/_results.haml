@@ -1,7 +1,8 @@
 - if @results_by_team.any?
-  %h2=t(:Group_product_results)
+  - unless @product_manager
+    %h2=t(:Group_product_results)
   - @results_by_team.each do |team_id, reviews|
-    %h3&= @product_teams[team_id][:name]
+    %h3{id: "product-result-#{team_id}"}&= @product_teams[team_id][:name]
     - unless @product_manager
       != partial('group_products/student_feedback', locals: {team_id: team_id, reviews: reviews})
       - next
@@ -37,6 +38,6 @@
               %td
                 - if (score = scores[id])
                   - grade = @group_products.criterion_grade(criterion, score)
-                  =grade ? format('%.2f (%.1f)', score, grade) : format('%.2f', score)
+                  =product_score_label(score, grade)
                 - elsif scores.key?(id)
                   =t(:Group_product_weighted_pending)
