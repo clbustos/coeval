@@ -42,6 +42,10 @@ module Coeval
       $db[:external_product_assignments].where(team_id: teams.keys)
     end
 
+    def completed_external_teams
+      reviews.where(source_team_id: nil, staff_review: false).select_hash_groups(:reviewer_id, :team_id)
+    end
+
     def staff_team_ids(user_id)
       course_id = @assessment[:course_id]
       if @assessment.course[:teacher_id] == user_id ||

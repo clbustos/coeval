@@ -611,6 +611,39 @@ RSpec.describe 'Group product assessments' do
     end
   end
 
+  it 'locks completed external reviews while editing multiple evaluator columns' do
+    login_as(@scenario.fetch(:teacher))
+    first, second = %w[alice bob].map do |login|
+      user = create_user(login: login, role_id: 'external_evaluator')
+      $db[:external_evaluator_invitations].insert(
+        course_id: @course.id, user_id: user.id, name: login, email: user[:email], accepted_at: Time.now
+      )
+    end
+    assignments = $db[:external_product_assignments]
+    [@source_team, @target_team].each do |team|
+      assignments.insert(invitation_id: first, team_id: team.id)
+    end
+    path = "#{@base}/assignments"
+    token = token_from_page(path)
+    $db[:group_products].insert(team_id: @target_team.id, external_url: "https://example.test", submitted_at: Time.now)
+    $db[:group_product_reviews].insert(team_id: @target_team.id, staff_review: false,
+      reviewer_id: $db[:external_evaluator_invitations][id: first][:user_id], submitted_at: Time.now)
+
+    post path, _csrf: token, assignments: { first.to_s => [''], second.to_s => ['', @target_team.id] }
+    expect(last_response.status).to eq(303)
+    expect(assignments.select_map([:invitation_id, :team_id])).to contain_exactly(
+      [first, @target_team.id], [second, @target_team.id]
+    )
+    follow_redirect!
+    table = Nokogiri::HTML(last_response.body).at_css("form[action='#{path}'] table")
+    expect(table.css('thead th').size).to eq(3)
+    expect(table.css('tbody tr').size).to eq(2)
+    cells = table.css("input[value='#{@target_team.id}'][checked]")
+    expect(cells.size).to eq(2)
+    expect(cells.first['disabled']).not_to be_nil
+    expect(cells.last['disabled']).to be_nil
+  end
+
   it 'invites a new evaluator and restricts their access to assigned groups' do
     login_as(@target_student)
     submit_link(@target_team, token_from_page)
@@ -659,7 +692,7 @@ RSpec.describe 'Group product assessments' do
     assignments_page = Nokogiri::HTML(last_response.body)
     expect(assignments_page.at_css("a[href='#{assessment_path}']")).not_to be_nil
     expect(assignments_page.at_css('#product-results')).to be_nil
-    post assignments_path, _csrf: token, invitation_id: invitation[:id], team_ids: [@target_team.id]
+    post assignments_path, _csrf: token, assignments: { invitation[:id].to_s => [@target_team.id] }
     expect(last_response.status).to eq(303)
     expect(last_response.location).to end_with(assignments_path)
     follow_redirect!

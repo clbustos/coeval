@@ -6,16 +6,32 @@
   %a.btn.btn-default{href: url("/course/#{@product_course.id}/external-evaluators")}=t(:External_evaluators)
 - if @invitations.empty?
   %p Las personas invitadas aparecerán aquí al aceptar la invitación al curso.
-- @invitations.each do |invitation|
-  - assigned = @assignments.select { |row| row[:invitation_id] == invitation[:id] }.map { |row| row[:team_id] }
+- elsif @product_teams.empty?
+  %p No hay grupos para asignar.
+- else
+  %p Las casillas bloqueadas corresponden a evaluaciones ya realizadas.
   %form{method: 'post', action: url("#{@product_base}/assignments")}
     %input{type: 'hidden', name: '_csrf', value: group_product_token}
-    %input{type: 'hidden', name: 'invitation_id', value: invitation[:id]}
-    %fieldset
-      %legend= "#{invitation[:name]} (#{invitation[:email]})"
-      - @product_teams.each do |team_id, team|
-        .checkbox
-          %label
-            %input{type: 'checkbox', name: 'team_ids[]', value: team_id, checked: assigned.include?(team_id)}
-            = team[:name]
+    .table-responsive
+      %table.table.table-bordered.table-hover
+        %thead
+          %tr
+            %th{scope: 'col'} Grupo
+            - @invitations.each do |invitation|
+              %th.text-center{scope: 'col'}
+                = invitation[:name]
+                %br
+                %small= invitation[:email]
+                %input{type: 'hidden', name: "assignments[#{invitation[:id]}][]", value: ''}
+        %tbody
+          - @product_teams.each do |team_id, team|
+            %tr
+              %th{scope: 'row'}= team[:name]
+              - @invitations.each do |invitation|
+                - completed = @completed_teams.fetch(invitation[:user_id], []).include?(team_id)
+                - assigned = @assigned_teams.fetch(invitation[:id], []).include?(team_id)
+                %td.text-center{class: ('success' if completed)}
+                  %input{type: 'checkbox', name: "assignments[#{invitation[:id]}][]", value: team_id, checked: assigned || completed, disabled: completed, 'aria-label' => "#{team[:name]} — #{invitation[:email]}"}
+                  - if completed
+                    %small Realizada
     %button.btn.btn-primary{type: 'submit'} Guardar asignaciones

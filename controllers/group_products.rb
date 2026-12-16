@@ -400,7 +400,8 @@ get '/assessment/:id/products/assignments' do |id|
 
   @product_teams = @group_products.teams
   @invitations = @group_products.external_invitations.order(:name).all
-  @assignments = @group_products.external_assignments.all
+  @assigned_teams = @group_products.external_assignments.select_hash_groups(:invitation_id, :team_id)
+  @completed_teams = @group_products.completed_external_teams
   haml :'group_products/external_assignments', escape_html: true, layout_options: {escape_html: false}
 end
 
@@ -410,19 +411,28 @@ post '/assessment/:id/products/assignments' do |id|
   halt 403 unless @product_manager
 
   lock_group_product_assessment do
-    invitations = $db[:external_evaluator_invitations].where(course_id: @product_course[:id]).exclude(user_id: nil)
-    invitation = invitations[id: params['invitation_id'].to_i]
-    halt 404 unless invitation
+    columns = params['assignments']
+    halt 422 unless columns.is_a?(Hash)
+    invitations = @group_products.external_invitations.to_hash(:id, :user_id)
+    selected = columns.to_h do |key, values|
+      invitation_id = key.to_i
+      halt 404 unless invitations.key?(invitation_id)
+      halt 422 unless values.is_a?(Array) && values.all? { |value| value.is_a?(String) }
+      team_ids = values.reject(&:empty?).map(&:to_i).uniq
+      halt 422 unless (team_ids - @group_products.teams.keys).empty?
+      [invitation_id, team_ids]
+    end
 
-    team_ids = Array(params['team_ids']).map(&:to_i).uniq
-    halt 422 unless (team_ids - @group_products.teams.keys).empty?
-
-    assignments = $db[:external_product_assignments].where(
-      invitation_id: invitation[:id], team_id: @group_products.teams.keys
-    )
-    existing = assignments.select_map(:team_id)
-    assignments.where(team_id: existing - team_ids).delete
-    (team_ids - existing).each { |team_id| assignments.insert(invitation_id: invitation[:id], team_id: team_id) }
+    completed = @group_products.completed_external_teams
+    assignments = @group_products.external_assignments
+    existing = assignments.select_hash_groups(:invitation_id, :team_id)
+    selected.each do |invitation_id, team_ids|
+      current = existing.fetch(invitation_id, [])
+      locked = completed.fetch(invitations.fetch(invitation_id), [])
+      removed = current - team_ids - locked
+      assignments.where(invitation_id: invitation_id, team_id: removed).delete unless removed.empty?
+      (team_ids - current).each { |team_id| assignments.insert(invitation_id: invitation_id, team_id: team_id) }
+    end
   end
   redirect url("#{@product_base}/assignments"), 303
 end
