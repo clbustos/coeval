@@ -16,6 +16,9 @@
           %th{scope: 'row'}
             - if reviews.any?
               %a{href: "#product-result-#{team_id}"}&=team[:name]
+              - label = "#{t(:Preview_feedback)} — #{team[:name]}"
+              %button.btn.btn-default.btn-xs{type: 'button', title: label, 'aria-label' => label, data: {toggle: 'modal', target: "#product-feedback-#{team_id}"}}
+                %span.glyphicon.glyphicon-eye-open{'aria-hidden' => 'true'}
             - else
               &=team[:name]
           - criteria.each do |criterion|

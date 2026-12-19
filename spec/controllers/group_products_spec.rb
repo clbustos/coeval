@@ -1046,6 +1046,14 @@ RSpec.describe 'Group product assessments' do
     expect(link.text.strip).to eq(@target_team[:name])
     expect(page.at_css(link['href']).next_element.at_css('tr.active')).not_to be_nil
 
+    expect(rows.first.at_css('button')).to be_nil
+    button = rows.last.at_css('th button[data-toggle="modal"]')
+    expect(button.at_css('.glyphicon-eye-open')).not_to be_nil
+    preview = page.at_css(button['data-target'])
+    expect(preview.at_css('.modal-title').text).to include(@target_team[:name])
+    expect(preview.at_css('tr.active').text).to include('3.20 (3.8)')
+    expect(preview.css('section td').map { |cell| cell.text.strip }).to match_array(%w[Student Peer Teacher External])
+
     export_path = "/assessment/#{@assessment.id}/export_excel"
     overview_path = "/assessment/#{@assessment.id}"
     expect(page.css("a[href='#{export_path}'], a[href='#{overview_path}/edit']")).to be_empty

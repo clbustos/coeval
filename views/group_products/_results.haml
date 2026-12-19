@@ -41,3 +41,12 @@
                   =product_score_label(score, grade)
                 - elsif scores.key?(id)
                   =t(:Group_product_weighted_pending)
+    .modal.fade{id: "product-feedback-#{team_id}", tabindex: '-1', role: 'dialog', 'aria-labelledby' => "product-feedback-title-#{team_id}"}
+      .modal-dialog.modal-lg{role: 'document'}
+        .modal-content
+          .modal-header
+            %button.close{type: 'button', 'data-dismiss' => 'modal', 'aria-label' => t(:Product_progress_close)}
+              %span{'aria-hidden' => 'true'} ×
+            %h3.modal-title{id: "product-feedback-title-#{team_id}"}&= "#{t(:Preview_feedback)} — #{@product_teams[team_id][:name]}"
+          .modal-body.table-responsive
+            != partial('group_products/student_feedback', locals: {team_id: team_id, reviews: reviews})
